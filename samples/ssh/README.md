@@ -14,6 +14,7 @@ Tested custom platform scripts for managing systems over SSH. These samples cove
 | [linux-ssh-batch-mode](linux-ssh-batch-mode/) | ⭐⭐ | Linux using batch-mode SSH (no interactive shell) |
 | [openwrt](openwrt/) | ⭐⭐⭐ | OpenWrt (dropbear/BusyBox) password + SSH key lifecycle |
 | [restricted-authorized-key](restricted-authorized-key/) | ⭐⭐⭐ | Linux with restricted key + passwordless sudo |
+| [truenas-scale](truenas-scale/) | ⭐⭐⭐ | TrueNAS SCALE (SSH batch mode via `midclt`, passwords, SSH keys, discovery, JIT sudo/groups) |
 | [vcenter-appliance](vcenter-appliance/) | ⭐⭐⭐ | VMware vCenter Server Appliance |
 
 ## Choosing a Sample
