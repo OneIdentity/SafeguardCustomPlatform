@@ -12,6 +12,7 @@ Tested custom platform scripts for managing systems over SSH. These samples cove
 | [generic-linux-ssh-keys](generic-linux-ssh-keys/) | ⭐⭐⭐ | Linux with SSH authorized key lifecycle |
 | [linux-app-text-config](linux-app-text-config/) | ⭐⭐⭐ | Application passwords in text config files |
 | [linux-ssh-batch-mode](linux-ssh-batch-mode/) | ⭐⭐ | Linux using batch-mode SSH (no interactive shell) |
+| [mikrotik-routeros](mikrotik-routeros/) | ⭐⭐⭐ | MikroTik RouterOS v7 (SSH batch mode, passwords, discovery, enable/disable, JIT groups, SSH keys) |
 | [openwrt](openwrt/) | ⭐⭐⭐ | OpenWrt (dropbear/BusyBox) password + SSH key lifecycle |
 | [restricted-authorized-key](restricted-authorized-key/) | ⭐⭐⭐ | Linux with restricted key + passwordless sudo |
 | [vcenter-appliance](vcenter-appliance/) | ⭐⭐⭐ | VMware vCenter Server Appliance |
