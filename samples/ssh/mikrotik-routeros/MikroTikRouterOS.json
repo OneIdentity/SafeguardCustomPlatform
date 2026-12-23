@@ -1,0 +1,2314 @@
+{
+  "Id": "mikrotikrouteros",
+  "BackEnd": "Scriptable",
+  "Meta": {
+    "Author": "Jake McCabe",
+    "Description": "MikroTik RouterOS v7 SSH batch-mode custom platform supporting DiscoverSshHostKey, CheckSystem, CheckPassword, ChangePassword, DiscoverAccounts, EnableAccount, DisableAccount, ElevateAccount, DemoteAccount, CheckSshKey, ChangeSshKey, and DiscoverAuthorizedKeys."
+  },
+  "DiscoverSshHostKey": {
+    "Parameters": [
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "DiscoverSshHostKey": {
+                "HostKeyVariableName": "HostKey",
+                "Port": "%Port%",
+                "NetworkAddress": "%Address%",
+                "Timeout": "%Timeout%"
+              }
+            },
+            {
+              "WriteResponseObject": {
+                "Value": "%HostKey::$%"
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "Return": {
+          "Value": true
+        }
+      }
+    ]
+  },
+  "CheckSystem": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Function": {
+                "Name": "RunRosCommand",
+                "Parameters": [
+                  "/system/identity/print without-paging",
+                  false
+                ],
+                "ResultVariable": "Result"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Condition": {
+                "If": "Result.Ok && !string.IsNullOrWhiteSpace(Result.Stdout)",
+                "Then": {
+                  "Do": [
+                    {
+                      "Return": {
+                        "Value": true
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Return": {
+                "Value": false
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "CheckPassword": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "AccountPassword": {
+          "Type": "Secret",
+          "Required": true
+        }
+      }
+    ],
+    "Do": [
+      {
+        "SetItem": {
+          "Name": "CheckResult",
+          "Value": false
+        }
+      },
+      {
+        "SetItem": {
+          "Name": "GLOBAL:CheckSsh",
+          "Value": null
+        }
+      },
+      {
+        "Status": {
+          "Type": "Checking",
+          "Percent": 50,
+          "Message": {
+            "Name": "VerifyingPassword"
+          }
+        }
+      },
+      {
+        "Try": {
+          "Do": [
+            {
+              "Connect": {
+                "ConnectionObjectName": "Global:CheckSsh",
+                "Type": "Ssh",
+                "Port": "%Port%",
+                "NetworkAddress": "%Address%",
+                "Login": "%AccountUserName%",
+                "RequestTerminal": false,
+                "Password": "%AccountPassword::$%",
+                "CheckHostKey": "%CheckHostKey%",
+                "HostKey": "%HostKey::$%",
+                "Timeout": "%Timeout%"
+              }
+            },
+            {
+              "SetItem": {
+                "Name": "CheckResult",
+                "Value": true
+              }
+            },
+            {
+              "Condition": {
+                "If": "CheckSsh != null",
+                "Then": {
+                  "Do": [
+                    {
+                      "Disconnect": {
+                        "ConnectionObjectName": "CheckSsh"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Condition": {
+                "If": "CheckSsh != null",
+                "Then": {
+                  "Do": [
+                    {
+                      "Disconnect": {
+                        "ConnectionObjectName": "CheckSsh"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "SetItem": {
+                "Name": "CheckResult",
+                "Value": false
+              }
+            }
+          ]
+        }
+      },
+      {
+        "Return": {
+          "Value": "%{ CheckResult }%"
+        }
+      }
+    ]
+  },
+  "ChangePassword": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "NewPassword": {
+          "Type": "Secret",
+          "Required": true
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Function": {
+                "Name": "AssertUserExists",
+                "Parameters": [
+                  "%AccountUserName%"
+                ]
+              }
+            },
+            {
+              "Status": {
+                "Type": "Changing",
+                "Percent": 60,
+                "Message": {
+                  "Name": "ChangingPassword",
+                  "Parameters": [
+                    "%AccountUserName%"
+                  ]
+                }
+              }
+            },
+            {
+              "Function": {
+                "Name": "EscapeRos",
+                "Parameters": [
+                  "%AccountUserName%"
+                ],
+                "ResultVariable": "EscUser"
+              }
+            },
+            {
+              "Function": {
+                "Name": "EscapeRosSecret",
+                "Parameters": [
+                  "%NewPassword%"
+                ],
+                "ResultVariable": "EscPass"
+              }
+            },
+            {
+              "Function": {
+                "Name": "RunRosCommand",
+                "Parameters": [
+                  "/user/set [find where name=\"%{ EscUser }%\"] password=\"%{ EscPass }%\"",
+                  true
+                ],
+                "ResultVariable": "Result"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Condition": {
+                "If": "!Result.Ok",
+                "Then": {
+                  "Do": [
+                    {
+                      "Throw": {
+                        "Value": "RouterOS password change failed: %{ Result.Error }%"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Return": {
+                "Value": true
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "DiscoverAccounts": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "DiscoveryQuery": {
+          "Type": "Object",
+          "Required": false
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Status": {
+                "Type": "Discovering",
+                "Percent": 20,
+                "Message": {
+                  "Name": "DiscoveringAccounts",
+                  "Parameters": [
+                    "%Address%"
+                  ]
+                }
+              }
+            },
+            {
+              "Function": {
+                "Name": "RunRosCommand",
+                "Parameters": [
+                  ":foreach i in=[/user/find] do={:put [/user/get $i name]}",
+                  false
+                ],
+                "ResultVariable": "Result"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Condition": {
+                "If": "!Result.Ok",
+                "Then": {
+                  "Do": [
+                    {
+                      "Throw": {
+                        "Value": "RouterOS user discovery failed: %{ Result.Error }%"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Split": {
+                "Source": "%{ Result.Stdout }%",
+                "DelimiterChars": [
+                  "\r",
+                  "\n"
+                ],
+                "ResultVariableName": "AccountLines",
+                "RemoveEmptyEntries": true
+              }
+            },
+            {
+              "ForEach": {
+                "CollectionName": "AccountLines",
+                "ElementName": "AcctName",
+                "Body": {
+                  "Do": [
+                    {
+                      "Condition": {
+                        "If": "!string.IsNullOrWhiteSpace(AcctName)",
+                        "Then": {
+                          "Do": [
+                            {
+                              "WriteDiscoveredAccount": {
+                                "Name": "%{ AcctName.Trim() }%"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Return": {
+                "Value": true
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "EnableAccount": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Function": {
+                "Name": "AssertUserExists",
+                "Parameters": [
+                  "%AccountUserName%"
+                ]
+              }
+            },
+            {
+              "Status": {
+                "Type": "Changing",
+                "Percent": 60,
+                "Message": {
+                  "Name": "EnablingAccount",
+                  "Parameters": [
+                    "%AccountUserName%"
+                  ]
+                }
+              }
+            },
+            {
+              "Function": {
+                "Name": "EscapeRos",
+                "Parameters": [
+                  "%AccountUserName%"
+                ],
+                "ResultVariable": "EscUser"
+              }
+            },
+            {
+              "Function": {
+                "Name": "RunRosCommand",
+                "Parameters": [
+                  "/user/enable [find where name=\"%{ EscUser }%\"]",
+                  false
+                ],
+                "ResultVariable": "Result"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Condition": {
+                "If": "!Result.Ok",
+                "Then": {
+                  "Do": [
+                    {
+                      "Throw": {
+                        "Value": "RouterOS EnableAccount failed: %{ Result.Error }%"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Return": {
+                "Value": true
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "DisableAccount": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Function": {
+                "Name": "AssertUserExists",
+                "Parameters": [
+                  "%AccountUserName%"
+                ]
+              }
+            },
+            {
+              "Status": {
+                "Type": "Changing",
+                "Percent": 60,
+                "Message": {
+                  "Name": "DisablingAccount",
+                  "Parameters": [
+                    "%AccountUserName%"
+                  ]
+                }
+              }
+            },
+            {
+              "Function": {
+                "Name": "EscapeRos",
+                "Parameters": [
+                  "%AccountUserName%"
+                ],
+                "ResultVariable": "EscUser"
+              }
+            },
+            {
+              "Function": {
+                "Name": "RunRosCommand",
+                "Parameters": [
+                  "/user/disable [find where name=\"%{ EscUser }%\"]",
+                  false
+                ],
+                "ResultVariable": "Result"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Condition": {
+                "If": "!Result.Ok",
+                "Then": {
+                  "Do": [
+                    {
+                      "Throw": {
+                        "Value": "RouterOS DisableAccount failed: %{ Result.Error }%"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Return": {
+                "Value": true
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "ElevateAccount": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "PrivilegeGroupMembership": {
+          "Type": "Array",
+          "Required": true
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Function": {
+                "Name": "AssertUserExists",
+                "Parameters": [
+                  "%AccountUserName%"
+                ]
+              }
+            },
+            {
+              "Function": {
+                "Name": "EscapeRos",
+                "Parameters": [
+                  "%AccountUserName%"
+                ],
+                "ResultVariable": "EscUser"
+              }
+            },
+            {
+              "Comment": {
+                "Text": "RouterOS assigns a single group per user (e.g. read, write, full, or a custom group). Apply the requested group from PrivilegeGroupMembership."
+              }
+            },
+            {
+              "ForEach": {
+                "CollectionName": "PrivilegeGroupMembership",
+                "ElementName": "TargetGroup",
+                "Body": {
+                  "Do": [
+                    {
+                      "Status": {
+                        "Type": "Changing",
+                        "Percent": 65,
+                        "Message": {
+                          "Name": "ElevatingAccount",
+                          "Parameters": [
+                            "%AccountUserName%",
+                            "%TargetGroup%"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "Function": {
+                        "Name": "EscapeRos",
+                        "Parameters": [
+                          "%TargetGroup%"
+                        ],
+                        "ResultVariable": "EscGroup"
+                      }
+                    },
+                    {
+                      "Function": {
+                        "Name": "RunRosCommand",
+                        "Parameters": [
+                          "/user/set [find where name=\"%{ EscUser }%\"] group=\"%{ EscGroup }%\"",
+                          false
+                        ],
+                        "ResultVariable": "Result"
+                      }
+                    },
+                    {
+                      "Condition": {
+                        "If": "!Result.Ok",
+                        "Then": {
+                          "Do": [
+                            {
+                              "Throw": {
+                                "Value": "RouterOS ElevateAccount to '%TargetGroup%' failed: %{ Result.Error }%"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "Status": {
+                        "Type": "Changing",
+                        "Percent": 80,
+                        "Message": {
+                          "Name": "AccountMembershipElevated",
+                          "Parameters": [
+                            "%AccountUserName%",
+                            "%TargetGroup%"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Return": {
+                "Value": true
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "DemoteAccount": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "PrivilegeGroupMembership": {
+          "Type": "Array",
+          "Required": true
+        }
+      },
+      {
+        "DemotedGroup": {
+          "Type": "String",
+          "Description": "RouterOS user group to revert the account to on DemoteAccount. Default: read.",
+          "Required": false,
+          "DefaultValue": "read"
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Function": {
+                "Name": "AssertUserExists",
+                "Parameters": [
+                  "%AccountUserName%"
+                ]
+              }
+            },
+            {
+              "Status": {
+                "Type": "Changing",
+                "Percent": 65,
+                "Message": {
+                  "Name": "DemotingAccount",
+                  "Parameters": [
+                    "%AccountUserName%",
+                    "%DemotedGroup%"
+                  ]
+                }
+              }
+            },
+            {
+              "Function": {
+                "Name": "EscapeRos",
+                "Parameters": [
+                  "%AccountUserName%"
+                ],
+                "ResultVariable": "EscUser"
+              }
+            },
+            {
+              "Function": {
+                "Name": "EscapeRos",
+                "Parameters": [
+                  "%DemotedGroup%"
+                ],
+                "ResultVariable": "EscGroup"
+              }
+            },
+            {
+              "Function": {
+                "Name": "RunRosCommand",
+                "Parameters": [
+                  "/user/set [find where name=\"%{ EscUser }%\"] group=\"%{ EscGroup }%\"",
+                  false
+                ],
+                "ResultVariable": "Result"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Condition": {
+                "If": "!Result.Ok",
+                "Then": {
+                  "Do": [
+                    {
+                      "Throw": {
+                        "Value": "RouterOS DemoteAccount to '%DemotedGroup%' failed: %{ Result.Error }%"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Status": {
+                "Type": "Changing",
+                "Percent": 80,
+                "Message": {
+                  "Name": "AccountMembershipDemoted",
+                  "Parameters": [
+                    "%AccountUserName%",
+                    "%DemotedGroup%"
+                  ]
+                }
+              }
+            },
+            {
+              "Return": {
+                "Value": true
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "CheckSshKey": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "OldSshKey": {
+          "Type": "String",
+          "Required": true
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Function": {
+                "Name": "EscapeRos",
+                "Parameters": [
+                  "%AccountUserName%"
+                ],
+                "ResultVariable": "EscUser"
+              }
+            },
+            {
+              "Function": {
+                "Name": "ExtractSshKeyComment",
+                "Parameters": [
+                  "%OldSshKey%"
+                ],
+                "ResultVariable": "KeyComment"
+              }
+            },
+            {
+              "SetItem": {
+                "Name": "CheckCmd",
+                "Value": ":put [:len [/user/ssh-keys/find where user=\"%{ EscUser }%\"]]"
+              }
+            },
+            {
+              "Condition": {
+                "If": "!string.IsNullOrWhiteSpace(KeyComment)",
+                "Then": {
+                  "Do": [
+                    {
+                      "Function": {
+                        "Name": "EscapeRos",
+                        "Parameters": [
+                          "%KeyComment%"
+                        ],
+                        "ResultVariable": "EscComment"
+                      }
+                    },
+                    {
+                      "SetItem": {
+                        "Name": "CheckCmd",
+                        "Value": ":put [:len [/user/ssh-keys/find where user=\"%{ EscUser }%\" key-owner=\"%{ EscComment }%\"]]"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Function": {
+                "Name": "RunRosCommand",
+                "Parameters": [
+                  "%{ CheckCmd }%",
+                  false
+                ],
+                "ResultVariable": "Result"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Condition": {
+                "If": "Result.Ok && Result.Stdout.Trim() != \"0\" && !string.IsNullOrWhiteSpace(Result.Stdout)",
+                "Then": {
+                  "Do": [
+                    {
+                      "Return": {
+                        "Value": true
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Return": {
+                "Value": false
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "ChangeSshKey": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "OldSshKey": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "NewSshKey": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "NewSshPrivateKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Function": {
+                "Name": "AssertUserExists",
+                "Parameters": [
+                  "%AccountUserName%"
+                ]
+              }
+            },
+            {
+              "Function": {
+                "Name": "EscapeRos",
+                "Parameters": [
+                  "%AccountUserName%"
+                ],
+                "ResultVariable": "EscUser"
+              }
+            },
+            {
+              "Condition": {
+                "If": "!string.IsNullOrWhiteSpace(NewSshKey)",
+                "Then": {
+                  "Do": [
+                    {
+                      "Function": {
+                        "Name": "EscapeRos",
+                        "Parameters": [
+                          "%{ NewSshKey.Trim() }%"
+                        ],
+                        "ResultVariable": "EscNewKey"
+                      }
+                    },
+                    {
+                      "Function": {
+                        "Name": "RunRosCommand",
+                        "Parameters": [
+                          "/user/ssh-keys/add user=\"%{ EscUser }%\" key=\"%{ EscNewKey }%\"",
+                          false
+                        ],
+                        "ResultVariable": "AddResult"
+                      }
+                    },
+                    {
+                      "Condition": {
+                        "If": "!AddResult.Ok",
+                        "Then": {
+                          "Do": [
+                            {
+                              "Throw": {
+                                "Value": "RouterOS /user/ssh-keys/add failed: %{ AddResult.Error }%"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Condition": {
+                "If": "!string.IsNullOrWhiteSpace(OldSshKey)",
+                "Then": {
+                  "Do": [
+                    {
+                      "Function": {
+                        "Name": "ExtractSshKeyComment",
+                        "Parameters": [
+                          "%OldSshKey%"
+                        ],
+                        "ResultVariable": "OldComment"
+                      }
+                    },
+                    {
+                      "Condition": {
+                        "If": "!string.IsNullOrWhiteSpace(OldComment)",
+                        "Then": {
+                          "Do": [
+                            {
+                              "Function": {
+                                "Name": "EscapeRos",
+                                "Parameters": [
+                                  "%OldComment%"
+                                ],
+                                "ResultVariable": "EscOldComment"
+                              }
+                            },
+                            {
+                              "Function": {
+                                "Name": "RunRosCommand",
+                                "Parameters": [
+                                  "/user/ssh-keys/remove [find where user=\"%{ EscUser }%\" key-owner=\"%{ EscOldComment }%\"]",
+                                  false
+                                ],
+                                "ResultVariable": "RemoveResult"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Return": {
+                "Value": true
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "DiscoverAuthorizedKeys": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Function": {
+                "Name": "EscapeRos",
+                "Parameters": [
+                  "%AccountUserName%"
+                ],
+                "ResultVariable": "EscUser"
+              }
+            },
+            {
+              "Function": {
+                "Name": "RunRosCommand",
+                "Parameters": [
+                  ":foreach i in=[/user/ssh-keys/find where user=\"%{ EscUser }%\"] do={:put ([/user/ssh-keys/get $i key-type] . \"\\t\" . [/user/ssh-keys/get $i key-owner])}",
+                  false
+                ],
+                "ResultVariable": "Result"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Condition": {
+                "If": "!Result.Ok",
+                "Then": {
+                  "Do": [
+                    {
+                      "Throw": {
+                        "Value": "RouterOS DiscoverAuthorizedKeys failed: %{ Result.Error }%"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Return": {
+                "Value": true
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Functions": [
+    {
+      "Name": "ConnectToAsset",
+      "Do": [
+        {
+          "SetItem": {
+            "Name": "GLOBAL:ConnectSsh",
+            "Value": null
+          }
+        },
+        {
+          "Status": {
+            "Type": "Connecting",
+            "Percent": 30,
+            "Message": {
+              "Name": "AssetConnectingWithAddress",
+              "Parameters": [
+                "%AssetName%",
+                "%Address%"
+              ]
+            }
+          }
+        },
+        {
+          "Try": {
+            "Do": [
+              {
+                "Connect": {
+                  "ConnectionObjectName": "Global:ConnectSsh",
+                  "Type": "Ssh",
+                  "Port": "%Port%",
+                  "NetworkAddress": "%Address%",
+                  "Login": "%FuncUserName%",
+                  "RequestTerminal": false,
+                  "Password": "%FuncPassword::$%",
+                  "UserKey": "%UserKey::$%",
+                  "CheckHostKey": "%CheckHostKey%",
+                  "HostKey": "%HostKey::$%",
+                  "Timeout": "%Timeout%"
+                }
+              },
+              {
+                "Status": {
+                  "Type": "Checking",
+                  "Percent": 40,
+                  "Message": {
+                    "Name": "SystemLoginCheck",
+                    "Parameters": [
+                      "%Address%"
+                    ]
+                  }
+                }
+              }
+            ],
+            "Catch": [
+              {
+                "Status": {
+                  "Type": "Connecting",
+                  "Percent": 95,
+                  "Message": {
+                    "Name": "AssetConnectFailedWithReasonAndAddress",
+                    "Parameters": [
+                      "%AssetName%",
+                      "%Address%",
+                      "%Exception%"
+                    ]
+                  }
+                }
+              },
+              {
+                "Throw": {
+                  "Value": "Failed to connect: %Exception%"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "Name": "DisconnectFromAsset",
+      "Do": [
+        {
+          "Condition": {
+            "If": "ConnectSsh != null",
+            "Then": {
+              "Do": [
+                {
+                  "Disconnect": {
+                    "ConnectionObjectName": "ConnectSsh"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "Return": {
+            "Value": true
+          }
+        }
+      ]
+    },
+    {
+      "Name": "EscapeRos",
+      "Parameters": [
+        {
+          "RawValue": {
+            "Type": "String",
+            "Required": true
+          }
+        }
+      ],
+      "Do": [
+        {
+          "SetItem": {
+            "Name": "BS",
+            "Value": "%{ ((char)92).ToString() }%"
+          }
+        },
+        {
+          "SetItem": {
+            "Name": "DQ",
+            "Value": "%{ ((char)34).ToString() }%"
+          }
+        },
+        {
+          "SetItem": {
+            "Name": "Escaped",
+            "Value": "%{ RawValue.Replace(BS, BS + BS).Replace(DQ, BS + DQ).Replace(\"$\", BS + \"$\").Replace(\"?\", BS + \"?\") }%"
+          }
+        },
+        {
+          "Return": {
+            "Value": "%{ Escaped }%"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "EscapeRosSecret",
+      "Parameters": [
+        {
+          "RawValue": {
+            "Type": "Secret",
+            "Required": true
+          }
+        }
+      ],
+      "Do": [
+        {
+          "SetItem": {
+            "Name": "BS",
+            "Value": "%{ ((char)92).ToString() }%"
+          }
+        },
+        {
+          "SetItem": {
+            "Name": "DQ",
+            "Value": "%{ ((char)34).ToString() }%"
+          }
+        },
+        {
+          "SetItem": {
+            "Name": "Escaped",
+            "Value": "%{ RawValue.Replace(BS, BS + BS).Replace(DQ, BS + DQ).Replace(\"$\", BS + \"$\").Replace(\"?\", BS + \"?\") }%",
+            "IsSecret": true
+          }
+        },
+        {
+          "Return": {
+            "Value": "%{ Escaped }%"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "ExtractSshKeyComment",
+      "Parameters": [
+        {
+          "PublicKey": {
+            "Type": "String",
+            "Required": true
+          }
+        }
+      ],
+      "Do": [
+        {
+          "SetItem": {
+            "Name": "Trimmed",
+            "Value": "%{ PublicKey.Trim() }%"
+          }
+        },
+        {
+          "SetItem": {
+            "Name": "FirstSpace",
+            "Value": "%{ Trimmed.IndexOf(\" \") }%"
+          }
+        },
+        {
+          "Condition": {
+            "If": "FirstSpace < 0",
+            "Then": {
+              "Do": [
+                {
+                  "Return": {
+                    "Value": ""
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "SetItem": {
+            "Name": "AfterType",
+            "Value": "%{ Trimmed.Substring(FirstSpace + 1).TrimStart() }%"
+          }
+        },
+        {
+          "SetItem": {
+            "Name": "SecondSpace",
+            "Value": "%{ AfterType.IndexOf(\" \") }%"
+          }
+        },
+        {
+          "Condition": {
+            "If": "SecondSpace < 0",
+            "Then": {
+              "Do": [
+                {
+                  "Return": {
+                    "Value": ""
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "Return": {
+            "Value": "%{ AfterType.Substring(SecondSpace + 1).Trim() }%"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "RunRosCommand",
+      "Parameters": [
+        {
+          "Cmd": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "CommandContainsSecret": {
+            "Type": "Boolean",
+            "Required": true
+          }
+        }
+      ],
+      "Do": [
+        {
+          "SetItem": {
+            "Name": "rc",
+            "Value": 1
+          }
+        },
+        {
+          "SetItem": {
+            "Name": "Stdout",
+            "Value": ""
+          }
+        },
+        {
+          "SetItem": {
+            "Name": "Stderr",
+            "Value": ""
+          }
+        },
+        {
+          "ExecuteCommand": {
+            "ConnectionObjectName": "ConnectSsh",
+            "Command": "%Cmd%",
+            "BufferName": "Stdout",
+            "StderrBufferName": "Stderr",
+            "ExitStatusBufferName": "rc",
+            "CommandContainsSecret": "%{ CommandContainsSecret }%",
+            "InputContainsSecret": false,
+            "OutputContainsSecret": false
+          }
+        },
+        {
+          "SetItem": {
+            "Name": "HasRosError",
+            "Value": "%{ rc != 0 || Regex.IsMatch(Stdout, \"(?i)(^|\\n)\\s*(failure:|syntax error|bad command name|no such item|expected end of command|not enough permissions)\") || !string.IsNullOrWhiteSpace(Stderr) }%"
+          }
+        },
+        {
+          "Return": {
+            "Value": {
+              "Ok": "%{ !HasRosError }%",
+              "rc": "%{ rc }%",
+              "Stdout": "%{ Stdout }%",
+              "Stderr": "%{ Stderr }%",
+              "Error": "%{ !string.IsNullOrWhiteSpace(Stderr) ? Stderr.Trim() : Stdout.Trim() }%"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "AssertUserExists",
+      "Parameters": [
+        {
+          "AccountUserName": {
+            "Type": "String",
+            "Required": true
+          }
+        }
+      ],
+      "Do": [
+        {
+          "Function": {
+            "Name": "EscapeRos",
+            "Parameters": [
+              "%AccountUserName%"
+            ],
+            "ResultVariable": "EscUser"
+          }
+        },
+        {
+          "Function": {
+            "Name": "RunRosCommand",
+            "Parameters": [
+              ":put [:len [/user/find where name=\"%{ EscUser }%\"]]",
+              false
+            ],
+            "ResultVariable": "CheckUserRes"
+          }
+        },
+        {
+          "Condition": {
+            "If": "!CheckUserRes.Ok || CheckUserRes.Stdout.Trim() == \"0\" || string.IsNullOrWhiteSpace(CheckUserRes.Stdout)",
+            "Then": {
+              "Do": [
+                {
+                  "Status": {
+                    "Type": "Changing",
+                    "Percent": 40,
+                    "Message": {
+                      "Name": "AccountNotFoundOnly",
+                      "Parameters": [
+                        "%AccountUserName%"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "Throw": {
+                    "Value": "RouterOS user not found: %AccountUserName%"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "Return": {
+            "Value": true
+          }
+        }
+      ]
+    }
+  ]
+}
