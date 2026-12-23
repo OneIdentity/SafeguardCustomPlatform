@@ -1,0 +1,2350 @@
+{
+  "Id": "truenasscale",
+  "BackEnd": "Scriptable",
+  "Meta": {
+    "Author": "Jake McCabe",
+    "Description": "TrueNAS SCALE SSH batch-mode custom platform using midclt middleware calls for CheckSystem, DiscoverSshHostKey, CheckPassword, ChangePassword, DiscoverAccounts, CheckSshKey, ChangeSshKey, DiscoverAuthorizedKeys, EnableAccount, DisableAccount, ElevateAccount, and DemoteAccount."
+  },
+  "DiscoverSshHostKey": {
+    "Parameters": [
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "DiscoverSshHostKey": {
+                "HostKeyVariableName": "HostKey",
+                "Port": "%Port%",
+                "NetworkAddress": "%Address%",
+                "Timeout": "%Timeout%"
+              }
+            },
+            {
+              "WriteResponseObject": {
+                "Value": "%HostKey::$%"
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "Return": {
+          "Value": true
+        }
+      }
+    ]
+  },
+  "CheckSystem": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "DelegationPrefix": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": "sudo"
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Function": {
+                "Name": "RunCommand",
+                "Parameters": [
+                  "/usr/bin/midclt ping",
+                  [],
+                  false,
+                  false,
+                  false
+                ],
+                "ResultVariable": "Result"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Condition": {
+                "If": "Result.rc == 0 && Result.Stdout.Trim() == \"pong\"",
+                "Then": {
+                  "Do": [
+                    {
+                      "Return": {
+                        "Value": true
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Status": {
+                "Type": "Checking",
+                "Percent": 90,
+                "Message": {
+                  "Name": "UnexpectedDataReceived",
+                  "Parameters": [
+                    "midclt ping failed rc=%{ Result.rc }% stdout=%{ Result.Stdout }% stderr=%{ Result.Stderr }%"
+                  ]
+                }
+              }
+            },
+            {
+              "Return": {
+                "Value": false
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "CheckPassword": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "DelegationPrefix": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": "sudo"
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "AccountPassword": {
+          "Type": "Secret",
+          "Required": true
+        }
+      }
+    ],
+    "Do": [
+      {
+        "SetItem": {
+          "Name": "CheckResult",
+          "Value": false
+        }
+      },
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Function": {
+                "Name": "RunCommand",
+                "Parameters": [
+                  "/usr/bin/getent shadow %AccountUserName%",
+                  [],
+                  false,
+                  false,
+                  true
+                ],
+                "ResultVariable": "Result"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Condition": {
+                "If": "Result.rc != 0",
+                "Then": {
+                  "Do": [
+                    {
+                      "Status": {
+                        "Type": "Checking",
+                        "Percent": 80,
+                        "Message": {
+                          "Name": "AccountNotFound",
+                          "Parameters": [
+                            "%AccountUserName%"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "Return": {
+                        "Value": false
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "SetItem": {
+                "Name": "AccountEntry",
+                "Value": "%{ Result.Stdout.TrimEnd() }%"
+              }
+            },
+            {
+              "Condition": {
+                "If": "!Regex.IsMatch(AccountEntry, \"^\" + AccountUserName + \":[^:]+:\")",
+                "Then": {
+                  "Do": [
+                    {
+                      "Status": {
+                        "Type": "Checking",
+                        "Percent": 85,
+                        "Message": {
+                          "Name": "UnexpectedDataReceived",
+                          "Parameters": [
+                            "getent shadow returned an unexpected shape for %AccountUserName%"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "Return": {
+                        "Value": false
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Status": {
+                "Type": "Checking",
+                "Percent": 75,
+                "Message": {
+                  "Name": "VerifyingPassword"
+                }
+              }
+            },
+            {
+              "CompareShadowHash": {
+                "Password": "%AccountPassword%",
+                "SaltedHash": "%AccountEntry%",
+                "ResultVariable": "PasswordHashMatched"
+              }
+            },
+            {
+              "Return": {
+                "Value": "%{ PasswordHashMatched }%"
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "SetItem": {
+                "Name": "GLOBAL:CheckSsh",
+                "Value": null
+              }
+            },
+            {
+              "Try": {
+                "Do": [
+                  {
+                    "Connect": {
+                      "ConnectionObjectName": "Global:CheckSsh",
+                      "Type": "Ssh",
+                      "Port": "%Port%",
+                      "NetworkAddress": "%Address%",
+                      "Login": "%AccountUserName%",
+                      "RequestTerminal": false,
+                      "Password": "%AccountPassword::$%",
+                      "CheckHostKey": "%CheckHostKey%",
+                      "HostKey": "%HostKey::$%",
+                      "Timeout": "%Timeout%"
+                    }
+                  },
+                  {
+                    "SetItem": {
+                      "Name": "CheckResult",
+                      "Value": true
+                    }
+                  },
+                  {
+                    "Condition": {
+                      "If": "CheckSsh != null",
+                      "Then": {
+                        "Do": [
+                          {
+                            "Disconnect": {
+                              "ConnectionObjectName": "CheckSsh"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "Catch": [
+                  {
+                    "Condition": {
+                      "If": "CheckSsh != null",
+                      "Then": {
+                        "Do": [
+                          {
+                            "Disconnect": {
+                              "ConnectionObjectName": "CheckSsh"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "SetItem": {
+                      "Name": "CheckResult",
+                      "Value": false
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "Return": {
+          "Value": "%{ CheckResult }%"
+        }
+      }
+    ]
+  },
+  "ChangePassword": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "DelegationPrefix": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": "sudo"
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "AccountPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "NewPassword": {
+          "Type": "Secret",
+          "Required": true
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Status": {
+                "Type": "Changing",
+                "Percent": 50,
+                "Message": {
+                  "Name": "ChangingPassword",
+                  "Parameters": [
+                    "%AccountUserName%"
+                  ]
+                }
+              }
+            },
+            {
+              "Comment": {
+                "Text": "Update password through TrueNAS middleware (midclt) so both the SQLite config database and /etc/shadow stay in sync across reboots. Username and new password are passed on stdin to avoid shell quoting and process-list exposure."
+              }
+            },
+            {
+              "Function": {
+                "Name": "RunCommand",
+                "Parameters": [
+                  "/usr/bin/python3 -c 'import json,subprocess,sys; u=sys.stdin.readline().rstrip(\"\\r\\n\"); p=sys.stdin.readline().rstrip(\"\\r\\n\"); q=json.loads(subprocess.check_output([\"/usr/bin/midclt\",\"call\",\"user.query\",json.dumps([[\"username\",\"=\",u]])],text=True)); sys.exit(2) if not q else None; subprocess.check_call([\"/usr/bin/midclt\",\"call\",\"user.update\",str(q[0][\"id\"]),json.dumps({\"password\":p})],stdout=subprocess.DEVNULL)'",
+                  [
+                    "%AccountUserName%",
+                    "%NewPassword%"
+                  ],
+                  false,
+                  true,
+                  false
+                ],
+                "ResultVariable": "Result"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Condition": {
+                "If": "Result.rc != 0",
+                "Then": {
+                  "Do": [
+                    {
+                      "Status": {
+                        "Type": "Changing",
+                        "Percent": 90,
+                        "Message": {
+                          "Name": "UnexpectedDataReceived",
+                          "Parameters": [
+                            "midclt user.update password failed rc=%{ Result.rc }% stderr=%{ Result.Stderr }%"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "Throw": {
+                        "Value": "midclt user.update password failed (rc=%{ Result.rc }%)"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Return": {
+                "Value": true
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "DiscoverAccounts": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "DelegationPrefix": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": "sudo"
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "DiscoveryQuery": {
+          "Type": "Object",
+          "Required": false
+        }
+      },
+      {
+        "IncludeBuiltin": {
+          "Type": "Boolean",
+          "Description": "When true, also emit TrueNAS built-in system accounts. Default: false (local non-builtin accounts plus truenas_admin/root if local).",
+          "Required": false,
+          "DefaultValue": false
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Status": {
+                "Type": "Discovering",
+                "Percent": 20,
+                "Message": {
+                  "Name": "DiscoveringAccounts",
+                  "Parameters": [
+                    "%Address%"
+                  ]
+                }
+              }
+            },
+            {
+              "SetItem": {
+                "Name": "IncludeBuiltinFlag",
+                "Value": "%{ IncludeBuiltin ? \"1\" : \"0\" }%"
+              }
+            },
+            {
+              "Function": {
+                "Name": "RunCommand",
+                "Parameters": [
+                  "/usr/bin/python3 -c 'import json,subprocess,sys; inc=sys.stdin.readline().strip()==\"1\"; users=json.loads(subprocess.check_output([\"/usr/bin/midclt\",\"call\",\"user.query\"],text=True)); print(\"\\n\".join(u[\"username\"] for u in users if u.get(\"local\",True) and (inc or not u.get(\"builtin\",False) or u.get(\"username\") in (\"root\",\"truenas_admin\"))))'",
+                  [
+                    "%IncludeBuiltinFlag%"
+                  ],
+                  false,
+                  false,
+                  false
+                ],
+                "ResultVariable": "Result"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Condition": {
+                "If": "Result.rc != 0",
+                "Then": {
+                  "Do": [
+                    {
+                      "Throw": {
+                        "Value": "midclt user.query failed rc=%{ Result.rc }% stderr=%{ Result.Stderr }%"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Split": {
+                "Source": "%{ Result.Stdout }%",
+                "DelimiterChars": [
+                  "\r",
+                  "\n"
+                ],
+                "ResultVariableName": "AccountLines",
+                "RemoveEmptyEntries": true
+              }
+            },
+            {
+              "ForEach": {
+                "CollectionName": "AccountLines",
+                "ElementName": "AcctName",
+                "Body": {
+                  "Do": [
+                    {
+                      "Condition": {
+                        "If": "!string.IsNullOrWhiteSpace(AcctName)",
+                        "Then": {
+                          "Do": [
+                            {
+                              "WriteDiscoveredAccount": {
+                                "Name": "%{ AcctName.Trim() }%"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Return": {
+                "Value": true
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "CheckSshKey": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "DelegationPrefix": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": "sudo"
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "OldSshKey": {
+          "Type": "String",
+          "Required": true
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Function": {
+                "Name": "RunCommand",
+                "Parameters": [
+                  "/usr/bin/python3 -c 'import json,subprocess,sys; u=sys.stdin.readline().rstrip(\"\\r\\n\"); k=sys.stdin.readline().strip().split(); tgt=(k[0],k[1]) if len(k)>=2 else None; q=json.loads(subprocess.check_output([\"/usr/bin/midclt\",\"call\",\"user.query\",json.dumps([[\"username\",\"=\",u]])],text=True)); sys.exit(2) if not q else None; pub=q[0].get(\"sshpubkey\") or \"\"; found=any(len(l.split())>=2 and (l.split()[0],l.split()[1])==tgt for l in pub.splitlines() if l.strip() and not l.strip().startswith(\"#\")); print(\"MATCH\" if found else \"NOMATCH\")'",
+                  [
+                    "%AccountUserName%",
+                    "%OldSshKey%"
+                  ],
+                  false,
+                  false,
+                  false
+                ],
+                "ResultVariable": "Result"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Condition": {
+                "If": "Result.rc == 0 && Result.Stdout.Trim() == \"MATCH\"",
+                "Then": {
+                  "Do": [
+                    {
+                      "Return": {
+                        "Value": true
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Return": {
+                "Value": false
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "ChangeSshKey": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "DelegationPrefix": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": "sudo"
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "OldSshKey": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "NewSshKey": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "NewSshPrivateKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Comment": {
+                "Text": "Rotate SSH public key via midclt call user.update sshpubkey so TrueNAS persists the key in its middleware DB and updates ~/.ssh/authorized_keys."
+              }
+            },
+            {
+              "Function": {
+                "Name": "RunCommand",
+                "Parameters": [
+                  "/usr/bin/python3 -c 'import json,subprocess,sys; u=sys.stdin.readline().rstrip(\"\\r\\n\"); oldk=sys.stdin.readline().strip(); newk=sys.stdin.readline().strip(); op=oldk.split(); ot=(op[0],op[1]) if len(op)>=2 else None; np=newk.split(); nt=(np[0],np[1]) if len(np)>=2 else None; q=json.loads(subprocess.check_output([\"/usr/bin/midclt\",\"call\",\"user.query\",json.dumps([[\"username\",\"=\",u]])],text=True)); sys.exit(2) if not q else None; lines=[l for l in (q[0].get(\"sshpubkey\") or \"\").splitlines() if l.strip()]; kept=[l for l in lines if not (ot and len(l.split())>=2 and (l.split()[0],l.split()[1])==ot)]; (kept.append(newk) if newk and not any(len(l.split())>=2 and (l.split()[0],l.split()[1])==nt for l in kept) else None); subprocess.check_call([\"/usr/bin/midclt\",\"call\",\"user.update\",str(q[0][\"id\"]),json.dumps({\"sshpubkey\":\"\\n\".join(kept)})],stdout=subprocess.DEVNULL)'",
+                  [
+                    "%AccountUserName%",
+                    "%OldSshKey%",
+                    "%NewSshKey%"
+                  ],
+                  false,
+                  false,
+                  false
+                ],
+                "ResultVariable": "Result"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Condition": {
+                "If": "Result.rc != 0",
+                "Then": {
+                  "Do": [
+                    {
+                      "Throw": {
+                        "Value": "midclt user.update sshpubkey failed rc=%{ Result.rc }% stderr=%{ Result.Stderr }%"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Return": {
+                "Value": true
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "DiscoverAuthorizedKeys": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "DelegationPrefix": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": "sudo"
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Function": {
+                "Name": "RunCommand",
+                "Parameters": [
+                  "/usr/bin/python3 -c 'import json,subprocess,sys; u=sys.stdin.readline().rstrip(\"\\r\\n\"); q=json.loads(subprocess.check_output([\"/usr/bin/midclt\",\"call\",\"user.query\",json.dumps([[\"username\",\"=\",u]])],text=True)); sys.exit(2) if not q else None; pub=q[0].get(\"sshpubkey\") or \"\"; [print(p[0]+\"\\t\"+p[1]+\"\\t\"+(\" \".join(p[2:]) if len(p)>2 else \"\")) for l in pub.splitlines() if l.strip() and not l.strip().startswith(\"#\") for p in [l.strip().split()] if len(p)>=2]'",
+                  [
+                    "%AccountUserName%"
+                  ],
+                  false,
+                  false,
+                  false
+                ],
+                "ResultVariable": "Result"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Condition": {
+                "If": "Result.rc != 0",
+                "Then": {
+                  "Do": [
+                    {
+                      "Throw": {
+                        "Value": "midclt user.query sshpubkey failed rc=%{ Result.rc }% stderr=%{ Result.Stderr }%"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Split": {
+                "Source": "%{ Result.Stdout }%",
+                "DelimiterChars": [
+                  "\r",
+                  "\n"
+                ],
+                "ResultVariableName": "KeyLines",
+                "RemoveEmptyEntries": true
+              }
+            },
+            {
+              "ForEach": {
+                "CollectionName": "KeyLines",
+                "ElementName": "KeyLine",
+                "Body": {
+                  "Do": [
+                    {
+                      "Condition": {
+                        "If": "!string.IsNullOrWhiteSpace(KeyLine)",
+                        "Then": {
+                          "Do": [
+                            {
+                              "Split": {
+                                "Source": "%{ KeyLine }%",
+                                "DelimiterChars": [
+                                  "\t"
+                                ],
+                                "ResultVariableName": "KeyParts",
+                                "RemoveEmptyEntries": false
+                              }
+                            },
+                            {
+                              "Condition": {
+                                "If": "KeyParts.Length >= 2",
+                                "Then": {
+                                  "Do": [
+                                    {
+                                      "SetItem": {
+                                        "Name": "KeyComment",
+                                        "Value": "%{ KeyParts.Length >= 3 ? KeyParts[2] : \"\" }%"
+                                      }
+                                    },
+                                    {
+                                      "WriteDiscoveredSshKey": {
+                                        "KeyType": "%{ KeyParts[0] }%",
+                                        "SshKey": "%{ KeyParts[1] }%",
+                                        "Comment": "%{ KeyComment }%"
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Return": {
+                "Value": true
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "EnableAccount": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "DelegationPrefix": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": "sudo"
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Status": {
+                "Type": "Changing",
+                "Percent": 60,
+                "Message": {
+                  "Name": "EnablingAccount",
+                  "Parameters": [
+                    "%AccountUserName%"
+                  ]
+                }
+              }
+            },
+            {
+              "Function": {
+                "Name": "RunCommand",
+                "Parameters": [
+                  "/usr/bin/python3 -c 'import json,subprocess,sys; u=sys.stdin.readline().rstrip(\"\\r\\n\"); q=json.loads(subprocess.check_output([\"/usr/bin/midclt\",\"call\",\"user.query\",json.dumps([[\"username\",\"=\",u]])],text=True)); sys.exit(2) if not q else None; subprocess.check_call([\"/usr/bin/midclt\",\"call\",\"user.update\",str(q[0][\"id\"]),json.dumps({\"locked\":False})],stdout=subprocess.DEVNULL)'",
+                  [
+                    "%AccountUserName%"
+                  ],
+                  false,
+                  false,
+                  false
+                ],
+                "ResultVariable": "Result"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Condition": {
+                "If": "Result.rc != 0",
+                "Then": {
+                  "Do": [
+                    {
+                      "Throw": {
+                        "Value": "midclt user.update locked=false failed rc=%{ Result.rc }% stderr=%{ Result.Stderr }%"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Return": {
+                "Value": true
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "DisableAccount": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "DelegationPrefix": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": "sudo"
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Status": {
+                "Type": "Changing",
+                "Percent": 60,
+                "Message": {
+                  "Name": "DisablingAccount",
+                  "Parameters": [
+                    "%AccountUserName%"
+                  ]
+                }
+              }
+            },
+            {
+              "Function": {
+                "Name": "RunCommand",
+                "Parameters": [
+                  "/usr/bin/python3 -c 'import json,subprocess,sys; u=sys.stdin.readline().rstrip(\"\\r\\n\"); q=json.loads(subprocess.check_output([\"/usr/bin/midclt\",\"call\",\"user.query\",json.dumps([[\"username\",\"=\",u]])],text=True)); sys.exit(2) if not q else None; subprocess.check_call([\"/usr/bin/midclt\",\"call\",\"user.update\",str(q[0][\"id\"]),json.dumps({\"locked\":True})],stdout=subprocess.DEVNULL)'",
+                  [
+                    "%AccountUserName%"
+                  ],
+                  false,
+                  false,
+                  false
+                ],
+                "ResultVariable": "Result"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Condition": {
+                "If": "Result.rc != 0",
+                "Then": {
+                  "Do": [
+                    {
+                      "Throw": {
+                        "Value": "midclt user.update locked=true failed rc=%{ Result.rc }% stderr=%{ Result.Stderr }%"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Return": {
+                "Value": true
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "ElevateAccount": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "DelegationPrefix": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": "sudo"
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "PrivilegeGroupMembership": {
+          "Type": "Array",
+          "Required": true
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "Comment": {
+                "Text": "Supports special tokens 'sudo' (sudo_commands=['ALL']) and 'sudo-nopasswd' (sudo_commands_nopasswd=['ALL']), as well as any TrueNAS local group name (e.g. 'builtin_administrators') via midclt."
+              }
+            },
+            {
+              "ForEach": {
+                "CollectionName": "PrivilegeGroupMembership",
+                "ElementName": "PrivEntry",
+                "Body": {
+                  "Do": [
+                    {
+                      "Status": {
+                        "Type": "Changing",
+                        "Percent": 65,
+                        "Message": {
+                          "Name": "ElevatingAccount",
+                          "Parameters": [
+                            "%AccountUserName%",
+                            "%PrivEntry%"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "Function": {
+                        "Name": "RunCommand",
+                        "Parameters": [
+                          "/usr/bin/python3 -c 'import json,subprocess,sys; u=sys.stdin.readline().rstrip(\"\\r\\n\"); t=sys.stdin.readline().strip(); q=json.loads(subprocess.check_output([\"/usr/bin/midclt\",\"call\",\"user.query\",json.dumps([[\"username\",\"=\",u]])],text=True)); sys.exit(2) if not q else None; usr=q[0]; payload={}; tl=t.lower();\nif tl==\"sudo\": payload[\"sudo_commands\"]=[\"ALL\"]\nelif tl==\"sudo-nopasswd\": payload[\"sudo_commands_nopasswd\"]=[\"ALL\"]\nelse:\n gq=json.loads(subprocess.check_output([\"/usr/bin/midclt\",\"call\",\"group.query\",json.dumps([[\"group\",\"=\",t]])],text=True)); sys.exit(3) if not gq else None; gs=list(usr.get(\"groups\") or []); gid=gq[0][\"id\"]; (gs.append(gid) if gid not in gs else None); payload[\"groups\"]=gs\nsubprocess.check_call([\"/usr/bin/midclt\",\"call\",\"user.update\",str(usr[\"id\"]),json.dumps(payload)],stdout=subprocess.DEVNULL)'",
+                          [
+                            "%AccountUserName%",
+                            "%PrivEntry%"
+                          ],
+                          false,
+                          false,
+                          false
+                        ],
+                        "ResultVariable": "Result"
+                      }
+                    },
+                    {
+                      "Condition": {
+                        "If": "Result.rc != 0",
+                        "Then": {
+                          "Do": [
+                            {
+                              "Throw": {
+                                "Value": "ElevateAccount failed for '%PrivEntry%' rc=%{ Result.rc }% stderr=%{ Result.Stderr }%"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "Status": {
+                        "Type": "Changing",
+                        "Percent": 80,
+                        "Message": {
+                          "Name": "AccountMembershipElevated",
+                          "Parameters": [
+                            "%AccountUserName%",
+                            "%PrivEntry%"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Return": {
+                "Value": true
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "DemoteAccount": {
+    "Parameters": [
+      {
+        "AssetName": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "Port": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 22
+        }
+      },
+      {
+        "Timeout": {
+          "Type": "Integer",
+          "Required": false,
+          "DefaultValue": 20
+        }
+      },
+      {
+        "FuncUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": false
+        }
+      },
+      {
+        "UserKey": {
+          "Type": "Secret",
+          "Required": false,
+          "DefaultValue": ""
+        }
+      },
+      {
+        "DelegationPrefix": {
+          "Type": "String",
+          "Required": false,
+          "DefaultValue": "sudo"
+        }
+      },
+      {
+        "CheckHostKey": {
+          "Type": "Boolean",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "HostKey": {
+          "Type": "String",
+          "Required": false
+        }
+      },
+      {
+        "AccountUserName": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "PrivilegeGroupMembership": {
+          "Type": "Array",
+          "Required": true
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ConnectToAsset"
+              }
+            },
+            {
+              "ForEach": {
+                "CollectionName": "PrivilegeGroupMembership",
+                "ElementName": "PrivEntry",
+                "Body": {
+                  "Do": [
+                    {
+                      "Status": {
+                        "Type": "Changing",
+                        "Percent": 65,
+                        "Message": {
+                          "Name": "DemotingAccount",
+                          "Parameters": [
+                            "%AccountUserName%",
+                            "%PrivEntry%"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "Function": {
+                        "Name": "RunCommand",
+                        "Parameters": [
+                          "/usr/bin/python3 -c 'import json,subprocess,sys; u=sys.stdin.readline().rstrip(\"\\r\\n\"); t=sys.stdin.readline().strip(); q=json.loads(subprocess.check_output([\"/usr/bin/midclt\",\"call\",\"user.query\",json.dumps([[\"username\",\"=\",u]])],text=True)); sys.exit(2) if not q else None; usr=q[0]; payload={}; tl=t.lower();\nif tl==\"sudo\": payload[\"sudo_commands\"]=[]\nelif tl==\"sudo-nopasswd\": payload[\"sudo_commands_nopasswd\"]=[]\nelse:\n gq=json.loads(subprocess.check_output([\"/usr/bin/midclt\",\"call\",\"group.query\",json.dumps([[\"group\",\"=\",t]])],text=True)); sys.exit(3) if not gq else None; gid=gq[0][\"id\"]; payload[\"groups\"]=[g for g in (usr.get(\"groups\") or []) if g!=gid]\nsubprocess.check_call([\"/usr/bin/midclt\",\"call\",\"user.update\",str(usr[\"id\"]),json.dumps(payload)],stdout=subprocess.DEVNULL)'",
+                          [
+                            "%AccountUserName%",
+                            "%PrivEntry%"
+                          ],
+                          false,
+                          false,
+                          false
+                        ],
+                        "ResultVariable": "Result"
+                      }
+                    },
+                    {
+                      "Condition": {
+                        "If": "Result.rc != 0",
+                        "Then": {
+                          "Do": [
+                            {
+                              "Throw": {
+                                "Value": "DemoteAccount failed for '%PrivEntry%' rc=%{ Result.rc }% stderr=%{ Result.Stderr }%"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "Status": {
+                        "Type": "Changing",
+                        "Percent": 80,
+                        "Message": {
+                          "Name": "AccountMembershipDemoted",
+                          "Parameters": [
+                            "%AccountUserName%",
+                            "%PrivEntry%"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Return": {
+                "Value": true
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Function": {
+                "Name": "DisconnectFromAsset"
+              }
+            },
+            {
+              "Throw": {
+                "Value": "%Exception%"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Functions": [
+    {
+      "Name": "ConnectToAsset",
+      "Do": [
+        {
+          "SetItem": {
+            "Name": "GLOBAL:ConnectSsh",
+            "Value": null
+          }
+        },
+        {
+          "SetItem": {
+            "Name": "GLOBAL:ServerSoftwareName",
+            "Value": ""
+          }
+        },
+        {
+          "Status": {
+            "Type": "Connecting",
+            "Percent": 30,
+            "Message": {
+              "Name": "AssetConnectingWithAddress",
+              "Parameters": [
+                "%AssetName%",
+                "%Address%"
+              ]
+            }
+          }
+        },
+        {
+          "Try": {
+            "Do": [
+              {
+                "Connect": {
+                  "ConnectionObjectName": "Global:ConnectSsh",
+                  "Type": "Ssh",
+                  "Port": "%Port%",
+                  "NetworkAddress": "%Address%",
+                  "Login": "%FuncUserName%",
+                  "RequestTerminal": false,
+                  "Password": "%FuncPassword::$%",
+                  "UserKey": "%UserKey::$%",
+                  "CheckHostKey": "%CheckHostKey%",
+                  "HostKey": "%HostKey::$%",
+                  "Timeout": "%Timeout%",
+                  "SoftwareVersionVariableName": "GLOBAL:ServerSoftwareName"
+                }
+              },
+              {
+                "Status": {
+                  "Type": "Checking",
+                  "Percent": 40,
+                  "Message": {
+                    "Name": "SystemLoginCheck",
+                    "Parameters": [
+                      "%Address%"
+                    ]
+                  }
+                }
+              }
+            ],
+            "Catch": [
+              {
+                "Status": {
+                  "Type": "Connecting",
+                  "Percent": 95,
+                  "Message": {
+                    "Name": "AssetConnectFailedWithReasonAndAddress",
+                    "Parameters": [
+                      "%AssetName%",
+                      "%Address%",
+                      "%Exception%"
+                    ]
+                  }
+                }
+              },
+              {
+                "Throw": {
+                  "Value": "Failed to connect: %Exception%"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "Name": "DisconnectFromAsset",
+      "Do": [
+        {
+          "Condition": {
+            "If": "ConnectSsh != null",
+            "Then": {
+              "Do": [
+                {
+                  "Disconnect": {
+                    "ConnectionObjectName": "ConnectSsh"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "Return": {
+            "Value": true
+          }
+        }
+      ]
+    },
+    {
+      "Name": "RunCommand",
+      "Parameters": [
+        {
+          "Cmd": {
+            "Type": "String"
+          }
+        },
+        {
+          "StdinArgs": {
+            "Type": "Array"
+          }
+        },
+        {
+          "CommandContainsSecret": {
+            "Type": "Boolean"
+          }
+        },
+        {
+          "InputContainsSecret": {
+            "Type": "Boolean"
+          }
+        },
+        {
+          "OutputContainsSecret": {
+            "Type": "Boolean"
+          }
+        }
+      ],
+      "Do": [
+        {
+          "SetItem": {
+            "Name": "rc",
+            "Value": 1
+          }
+        },
+        {
+          "SetItem": {
+            "Name": "Stdout",
+            "Value": ""
+          }
+        },
+        {
+          "SetItem": {
+            "Name": "Stderr",
+            "Value": ""
+          }
+        },
+        {
+          "SetItem": {
+            "Name": "runcmd",
+            "Value": "%{ Cmd }%"
+          }
+        },
+        {
+          "Condition": {
+            "If": "!string.IsNullOrEmpty(DelegationPrefix)",
+            "Then": {
+              "Do": [
+                {
+                  "SetItem": {
+                    "Name": "runcmd",
+                    "Value": "%DelegationPrefix% %{ Cmd }%"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "Try": {
+            "Do": [
+              {
+                "ExecuteCommand": {
+                  "ConnectionObjectName": "ConnectSsh",
+                  "Command": "%runcmd%",
+                  "Stdin": "%{ StdinArgs }%",
+                  "BufferName": "Stdout",
+                  "StderrBufferName": "Stderr",
+                  "ExitStatusBufferName": "rc",
+                  "CommandContainsSecret": "%{ CommandContainsSecret }%",
+                  "InputContainsSecret": "%{ InputContainsSecret }%",
+                  "OutputContainsSecret": "%{ OutputContainsSecret }%"
+                }
+              },
+              {
+                "Condition": {
+                  "If": "(rc != 0) && Regex.IsMatch(Stderr, \"(a terminal is required to read the password)\")",
+                  "Then": {
+                    "Do": [
+                      {
+                        "Condition": {
+                          "If": "string.IsNullOrEmpty(FuncPassword)",
+                          "Then": {
+                            "Do": [
+                              {
+                                "Status": {
+                                  "Type": "Checking",
+                                  "Message": {
+                                    "Name": "UnexpectedDataReceived",
+                                    "Parameters": [
+                                      "Account %FuncUserName% requires a password to run sudo; provide FuncPassword or configure NOPASSWD."
+                                    ]
+                                  },
+                                  "Percent": 90
+                                }
+                              },
+                              {
+                                "Throw": {
+                                  "Value": "Sudo credentials are required"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "SetItem": {
+                          "Name": "runcmd",
+                          "Value": "%DelegationPrefix% -S %{ Cmd }%"
+                        }
+                      },
+                      {
+                        "SetItem": {
+                          "Name": "Stdin",
+                          "Value": "%{ StdinArgs.ToList() }%"
+                        }
+                      },
+                      {
+                        "Eval": {
+                          "Expression": "Stdin.Insert(0, FuncPassword)"
+                        }
+                      },
+                      {
+                        "SetItem": {
+                          "Name": "StdinArray",
+                          "Value": "%{ Stdin.ToArray() }%"
+                        }
+                      },
+                      {
+                        "ExecuteCommand": {
+                          "ConnectionObjectName": "ConnectSsh",
+                          "Command": "%runcmd%",
+                          "Stdin": "%{ StdinArray }%",
+                          "BufferName": "Stdout",
+                          "StderrBufferName": "Stderr",
+                          "ExitStatusBufferName": "rc",
+                          "CommandContainsSecret": "%{ CommandContainsSecret }%",
+                          "InputContainsSecret": true,
+                          "OutputContainsSecret": "%{ OutputContainsSecret }%"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "Catch": [
+              {
+                "Throw": {
+                  "Value": "%Exception%"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Return": {
+            "Value": {
+              "rc": "%{ rc }%",
+              "Stdout": "%{ Stdout }%",
+              "Stderr": "%{ Stderr }%"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
