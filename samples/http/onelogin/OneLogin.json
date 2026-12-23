@@ -1,0 +1,3401 @@
+{
+  "Id": "onelogin",
+  "BackEnd": "Scriptable",
+  "Meta": {
+    "Author": "Jake McCabe",
+    "Description": "OneLogin REST API custom platform supporting CheckSystem, CheckPassword, ChangePassword, DiscoverAccounts, EnableAccount, DisableAccount, ElevateAccount, and DemoteAccount."
+  },
+  "CheckSystem": {
+    "Parameters": [
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncUsername": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": true
+        }
+      },
+      {
+        "SkipServerCertValidation": {
+          "Type": "boolean",
+          "Required": false,
+          "DefaultValue": false
+        }
+      },
+      {
+        "HttpProxyUri": {
+          "Type": "String",
+          "Description": "HTTP Proxy Address",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyPort": {
+          "Type": "Integer",
+          "Description": "HTTP Proxy Port",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyUserName": {
+          "Type": "String",
+          "Description": "HTTP Proxy UserName",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyPassword": {
+          "Type": "Secret",
+          "Description": "HTTP Proxy Password",
+          "Required": false
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ApiAuth",
+                "Parameters": [
+                  "%Address%",
+                  "%FuncUsername%",
+                  "%FuncPassword%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "AccessTokenResult"
+              }
+            },
+            {
+              "BaseAddress": {
+                "Address": "https://%Address%"
+              }
+            },
+            {
+              "NewHttpRequest": {
+                "ObjectName": "HealthRequest"
+              }
+            },
+            {
+              "Headers": {
+                "RequestObjectName": "HealthRequest",
+                "AddHeaders": {
+                  "Authorization": "Bearer %AccessToken%",
+                  "Accept": "application/json"
+                }
+              }
+            },
+            {
+              "Request": {
+                "RequestObjectName": "HealthRequest",
+                "ResponseObjectName": "HealthResponse",
+                "Verb": "GET",
+                "Url": "api/2/users?limit=1",
+                "IgnoreServerCertAuthentication": "%SkipServerCertValidation%",
+                "ProxyIp": "%HttpProxyUri%",
+                "ProxyPort": "%HttpProxyPort%",
+                "ProxyUser": "%HttpProxyUserName%",
+                "ProxyPassword": "%HttpProxyPassword%"
+              }
+            },
+            {
+              "Condition": {
+                "If": "HealthResponse.StatusCode == 200",
+                "Then": {
+                  "Do": [
+                    {
+                      "Return": {
+                        "Value": true
+                      }
+                    }
+                  ]
+                },
+                "Else": {
+                  "Do": [
+                    {
+                      "Throw": {
+                        "Message": "[Error] OneLogin API health check failed with HTTP %{HealthResponse.StatusCode}%",
+                        "Value": "[Error] OneLogin API health check failed with HTTP %{HealthResponse.StatusCode}%"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Throw": {
+                "Message": "%Exception%",
+                "Value": "%Exception%"
+              }
+            }
+          ],
+          "Finally": [
+            {
+              "Function": {
+                "Name": "Disconnect",
+                "Parameters": [
+                  "%Address%",
+                  "%FuncUsername%",
+                  "%FuncPassword%",
+                  "%{AccessToken}%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "Disconnected"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "CheckPassword": {
+    "Parameters": [
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncUsername": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": true
+        }
+      },
+      {
+        "AccountUsername": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "AccountPassword": {
+          "Type": "Secret",
+          "Required": true
+        }
+      },
+      {
+        "Subdomain": {
+          "Type": "String",
+          "Description": "OneLogin tenant subdomain (e.g. acme). Optional; defaults to the first DNS label of Address.",
+          "Required": false
+        }
+      },
+      {
+        "SkipServerCertValidation": {
+          "Type": "boolean",
+          "Required": false,
+          "DefaultValue": false
+        }
+      },
+      {
+        "HttpProxyUri": {
+          "Type": "String",
+          "Description": "HTTP Proxy Address",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyPort": {
+          "Type": "Integer",
+          "Description": "HTTP Proxy Port",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyUserName": {
+          "Type": "String",
+          "Description": "HTTP Proxy UserName",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyPassword": {
+          "Type": "Secret",
+          "Description": "HTTP Proxy Password",
+          "Required": false
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "SetItem": {
+                "Name": "Global:AccessToken",
+                "Value": ""
+              }
+            },
+            {
+              "SetItem": {
+                "Name": "EffectiveSubdomain",
+                "Value": "%{Address.Substring(0, Address.IndexOf(\".\"))}%"
+              }
+            },
+            {
+              "Condition": {
+                "If": "Subdomain != null && Subdomain != \"\"",
+                "Then": {
+                  "Do": [
+                    {
+                      "SetItem": {
+                        "Name": "EffectiveSubdomain",
+                        "Value": "%Subdomain%"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Function": {
+                "Name": "ApiAuth",
+                "Parameters": [
+                  "%Address%",
+                  "%FuncUsername%",
+                  "%FuncPassword%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "AccessTokenResult"
+              }
+            },
+            {
+              "Function": {
+                "Name": "CheckUserPassword",
+                "Parameters": [
+                  "%Address%",
+                  "%AccountUsername%",
+                  "%AccountPassword%",
+                  "%EffectiveSubdomain%",
+                  "%AccessToken%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "CheckPasswordResult"
+              }
+            },
+            {
+              "Return": {
+                "Value": "%{CheckPasswordResult}%"
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Throw": {
+                "Message": "%Exception%",
+                "Value": "%Exception%"
+              }
+            }
+          ],
+          "Finally": [
+            {
+              "Function": {
+                "Name": "Disconnect",
+                "Parameters": [
+                  "%Address%",
+                  "%FuncUsername%",
+                  "%FuncPassword%",
+                  "%{AccessToken}%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "Disconnected"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "ChangePassword": {
+    "Parameters": [
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncUsername": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": true
+        }
+      },
+      {
+        "AccountUsername": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "NewPassword": {
+          "Type": "Secret",
+          "Required": true
+        }
+      },
+      {
+        "ValidatePolicy": {
+          "Type": "boolean",
+          "Description": "Whether OneLogin should validate the new password against the user's OneLogin password policy. Default: true.",
+          "Required": false,
+          "DefaultValue": true
+        }
+      },
+      {
+        "SkipServerCertValidation": {
+          "Type": "boolean",
+          "Required": false,
+          "DefaultValue": false
+        }
+      },
+      {
+        "HttpProxyUri": {
+          "Type": "String",
+          "Description": "HTTP Proxy Address",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyPort": {
+          "Type": "Integer",
+          "Description": "HTTP Proxy Port",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyUserName": {
+          "Type": "String",
+          "Description": "HTTP Proxy UserName",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyPassword": {
+          "Type": "Secret",
+          "Description": "HTTP Proxy Password",
+          "Required": false
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ApiAuth",
+                "Parameters": [
+                  "%Address%",
+                  "%FuncUsername%",
+                  "%FuncPassword%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "AccessTokenResult"
+              }
+            },
+            {
+              "Function": {
+                "Name": "GetUser",
+                "Parameters": [
+                  "%Address%",
+                  "%AccountUsername%",
+                  "%AccessToken%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "User"
+              }
+            },
+            {
+              "Log": {
+                "Text": "User Id found for user '%{AccountUsername}%': %{User.id}%"
+              }
+            },
+            {
+              "Function": {
+                "Name": "UpdateUserPassword",
+                "Parameters": [
+                  "%Address%",
+                  "%{User.id}%",
+                  "%NewPassword%",
+                  "%{ValidatePolicy}%",
+                  "%AccessToken%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "UpdatePasswordResult"
+              }
+            },
+            {
+              "Return": {
+                "Value": "%{UpdatePasswordResult}%"
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Throw": {
+                "Message": "%Exception%",
+                "Value": "%Exception%"
+              }
+            }
+          ],
+          "Finally": [
+            {
+              "Function": {
+                "Name": "Disconnect",
+                "Parameters": [
+                  "%Address%",
+                  "%FuncUsername%",
+                  "%FuncPassword%",
+                  "%{AccessToken}%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "Disconnected"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "DiscoverAccounts": {
+    "Parameters": [
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncUsername": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": true
+        }
+      },
+      {
+        "DiscoveryQuery": {
+          "Type": "Object",
+          "Required": false
+        }
+      },
+      {
+        "PageLimit": {
+          "Type": "Integer",
+          "Description": "Number of users to fetch per API page (OneLogin v2 max is 50). Default: 50.",
+          "Required": false,
+          "DefaultValue": 50
+        }
+      },
+      {
+        "ActiveOnly": {
+          "Type": "boolean",
+          "Description": "When true, only emit users with OneLogin status == 1 (Active). Default: false.",
+          "Required": false,
+          "DefaultValue": false
+        }
+      },
+      {
+        "SkipServerCertValidation": {
+          "Type": "boolean",
+          "Required": false,
+          "DefaultValue": false
+        }
+      },
+      {
+        "HttpProxyUri": {
+          "Type": "String",
+          "Description": "HTTP Proxy Address",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyPort": {
+          "Type": "Integer",
+          "Description": "HTTP Proxy Port",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyUserName": {
+          "Type": "String",
+          "Description": "HTTP Proxy UserName",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyPassword": {
+          "Type": "Secret",
+          "Description": "HTTP Proxy Password",
+          "Required": false
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ApiAuth",
+                "Parameters": [
+                  "%Address%",
+                  "%FuncUsername%",
+                  "%FuncPassword%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "AccessTokenResult"
+              }
+            },
+            {
+              "Status": {
+                "Type": "Discovering",
+                "Percent": 15,
+                "Message": {
+                  "Name": "DiscoveringAccounts",
+                  "Parameters": [
+                    "%Address%"
+                  ]
+                }
+              }
+            },
+            {
+              "Condition": {
+                "If": "PageLimit < 1 || PageLimit > 50",
+                "Then": {
+                  "Do": [
+                    {
+                      "SetItem": {
+                        "Name": "PageLimit",
+                        "Value": 50
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "SetItem": {
+                "Name": "Page",
+                "Value": 1
+              }
+            },
+            {
+              "SetItem": {
+                "Name": "HasMore",
+                "Value": true
+              }
+            },
+            {
+              "BaseAddress": {
+                "Address": "https://%Address%"
+              }
+            },
+            {
+              "For": {
+                "Condition": "HasMore",
+                "Body": {
+                  "Do": [
+                    {
+                      "NewHttpRequest": {
+                        "ObjectName": "DiscoverRequest"
+                      }
+                    },
+                    {
+                      "Headers": {
+                        "RequestObjectName": "DiscoverRequest",
+                        "AddHeaders": {
+                          "Authorization": "Bearer %AccessToken%",
+                          "Accept": "application/json"
+                        }
+                      }
+                    },
+                    {
+                      "Request": {
+                        "RequestObjectName": "DiscoverRequest",
+                        "ResponseObjectName": "DiscoverResponse",
+                        "Verb": "GET",
+                        "Url": "api/2/users?limit=%{PageLimit}%&page=%{Page}%",
+                        "SubstitutionInUrl": true,
+                        "IgnoreServerCertAuthentication": "%SkipServerCertValidation%",
+                        "ProxyIp": "%HttpProxyUri%",
+                        "ProxyPort": "%HttpProxyPort%",
+                        "ProxyUser": "%HttpProxyUserName%",
+                        "ProxyPassword": "%HttpProxyPassword%"
+                      }
+                    },
+                    {
+                      "Condition": {
+                        "If": "DiscoverResponse.StatusCode == 200",
+                        "Then": {
+                          "Do": [
+                            {
+                              "ExtractJsonObject": {
+                                "JsonObjectName": "DiscoverResponse",
+                                "Name": "UsersPage"
+                              }
+                            },
+                            {
+                              "Log": {
+                                "Text": "Discovered %{UsersPage.Count}% users on page %{Page}%"
+                              }
+                            },
+                            {
+                              "ForEach": {
+                                "CollectionName": "UsersPage",
+                                "ElementName": "user",
+                                "Body": {
+                                  "Do": [
+                                    {
+                                      "SetItem": {
+                                        "Name": "DiscoveredName",
+                                        "Value": "%{user.username != null && !string.IsNullOrWhiteSpace(user.username.ToString()) ? user.username.ToString() : (user.email != null ? user.email.ToString() : \"\")}%"
+                                      }
+                                    },
+                                    {
+                                      "SetItem": {
+                                        "Name": "IsActiveUser",
+                                        "Value": "%{user.status != null && user.status == 1}%"
+                                      }
+                                    },
+                                    {
+                                      "Condition": {
+                                        "If": "!string.IsNullOrWhiteSpace(DiscoveredName) && (!ActiveOnly || IsActiveUser)",
+                                        "Then": {
+                                          "Do": [
+                                            {
+                                              "WriteDiscoveredAccount": {
+                                                "Name": "%{DiscoveredName}%"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "Condition": {
+                                "If": "UsersPage.Count < PageLimit",
+                                "Then": {
+                                  "Do": [
+                                    {
+                                      "SetItem": {
+                                        "Name": "HasMore",
+                                        "Value": false
+                                      }
+                                    }
+                                  ]
+                                },
+                                "Else": {
+                                  "Do": [
+                                    {
+                                      "SetItem": {
+                                        "Name": "Page",
+                                        "Value": "%{Page + 1}%"
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        "Else": {
+                          "Do": [
+                            {
+                              "Throw": {
+                                "Message": "[Error] DiscoverAccounts failed with HTTP %{DiscoverResponse.StatusCode}%",
+                                "Value": "[Error] DiscoverAccounts failed with HTTP %{DiscoverResponse.StatusCode}%"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Return": {
+                "Value": true
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Throw": {
+                "Message": "%Exception%",
+                "Value": "%Exception%"
+              }
+            }
+          ],
+          "Finally": [
+            {
+              "Function": {
+                "Name": "Disconnect",
+                "Parameters": [
+                  "%Address%",
+                  "%FuncUsername%",
+                  "%FuncPassword%",
+                  "%{AccessToken}%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "Disconnected"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "EnableAccount": {
+    "Parameters": [
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncUsername": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": true
+        }
+      },
+      {
+        "AccountUsername": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "SkipServerCertValidation": {
+          "Type": "boolean",
+          "Required": false,
+          "DefaultValue": false
+        }
+      },
+      {
+        "HttpProxyUri": {
+          "Type": "String",
+          "Description": "HTTP Proxy Address",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyPort": {
+          "Type": "Integer",
+          "Description": "HTTP Proxy Port",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyUserName": {
+          "Type": "String",
+          "Description": "HTTP Proxy UserName",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyPassword": {
+          "Type": "Secret",
+          "Description": "HTTP Proxy Password",
+          "Required": false
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ApiAuth",
+                "Parameters": [
+                  "%Address%",
+                  "%FuncUsername%",
+                  "%FuncPassword%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "AccessTokenResult"
+              }
+            },
+            {
+              "Function": {
+                "Name": "GetUser",
+                "Parameters": [
+                  "%Address%",
+                  "%AccountUsername%",
+                  "%AccessToken%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "User"
+              }
+            },
+            {
+              "Log": {
+                "Text": "User Id found for user '%{AccountUsername}%': %{User.id}%"
+              }
+            },
+            {
+              "Status": {
+                "Type": "Changing",
+                "Percent": 70,
+                "Message": {
+                  "Name": "EnablingAccount",
+                  "Parameters": [
+                    "%{AccountUsername}%"
+                  ]
+                }
+              }
+            },
+            {
+              "Function": {
+                "Name": "SetUserStatus",
+                "Parameters": [
+                  "%Address%",
+                  "%{User.id}%",
+                  1,
+                  "%AccessToken%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "EnableResult"
+              }
+            },
+            {
+              "Return": {
+                "Value": "%{EnableResult}%"
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Throw": {
+                "Message": "%Exception%",
+                "Value": "[Error] Activating the user was not successful"
+              }
+            }
+          ],
+          "Finally": [
+            {
+              "Function": {
+                "Name": "Disconnect",
+                "Parameters": [
+                  "%Address%",
+                  "%FuncUsername%",
+                  "%FuncPassword%",
+                  "%{AccessToken}%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "Disconnected"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "DisableAccount": {
+    "Parameters": [
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncUsername": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": true
+        }
+      },
+      {
+        "AccountUsername": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "SkipServerCertValidation": {
+          "Type": "boolean",
+          "Required": false,
+          "DefaultValue": false
+        }
+      },
+      {
+        "HttpProxyUri": {
+          "Type": "String",
+          "Description": "HTTP Proxy Address",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyPort": {
+          "Type": "Integer",
+          "Description": "HTTP Proxy Port",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyUserName": {
+          "Type": "String",
+          "Description": "HTTP Proxy UserName",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyPassword": {
+          "Type": "Secret",
+          "Description": "HTTP Proxy Password",
+          "Required": false
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "Function": {
+                "Name": "ApiAuth",
+                "Parameters": [
+                  "%Address%",
+                  "%FuncUsername%",
+                  "%FuncPassword%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "AccessTokenResult"
+              }
+            },
+            {
+              "Function": {
+                "Name": "GetUser",
+                "Parameters": [
+                  "%Address%",
+                  "%AccountUsername%",
+                  "%AccessToken%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "User"
+              }
+            },
+            {
+              "Log": {
+                "Text": "User Id found for user '%{AccountUsername}%': %{User.id}%"
+              }
+            },
+            {
+              "Status": {
+                "Type": "Changing",
+                "Percent": 70,
+                "Message": {
+                  "Name": "DisablingAccount",
+                  "Parameters": [
+                    "%{AccountUsername}%"
+                  ]
+                }
+              }
+            },
+            {
+              "Function": {
+                "Name": "SetUserStatus",
+                "Parameters": [
+                  "%Address%",
+                  "%{User.id}%",
+                  2,
+                  "%AccessToken%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "DisableResult"
+              }
+            },
+            {
+              "Return": {
+                "Value": "%{DisableResult}%"
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Throw": {
+                "Message": "%Exception%",
+                "Value": "[Error] Deactivating the user was not successful"
+              }
+            }
+          ],
+          "Finally": [
+            {
+              "Function": {
+                "Name": "Disconnect",
+                "Parameters": [
+                  "%Address%",
+                  "%FuncUsername%",
+                  "%FuncPassword%",
+                  "%{AccessToken}%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "Disconnected"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "ElevateAccount": {
+    "Parameters": [
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncUsername": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": true
+        }
+      },
+      {
+        "AccountUsername": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "PrivilegeGroupMembership": {
+          "Type": "Array",
+          "Required": true
+        }
+      },
+      {
+        "RetryIntervalSeconds": {
+          "Type": "Integer",
+          "Description": "Seconds to wait between role-membership verification polls. Default: 5.",
+          "Required": false,
+          "DefaultValue": 5
+        }
+      },
+      {
+        "MaxRetries": {
+          "Type": "Integer",
+          "Description": "Maximum number of verification poll attempts before timing out. Default: 12.",
+          "Required": false,
+          "DefaultValue": 12
+        }
+      },
+      {
+        "SkipServerCertValidation": {
+          "Type": "boolean",
+          "Required": false,
+          "DefaultValue": false
+        }
+      },
+      {
+        "HttpProxyUri": {
+          "Type": "String",
+          "Description": "HTTP Proxy Address",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyPort": {
+          "Type": "Integer",
+          "Description": "HTTP Proxy Port",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyUserName": {
+          "Type": "String",
+          "Description": "HTTP Proxy UserName",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyPassword": {
+          "Type": "Secret",
+          "Description": "HTTP Proxy Password",
+          "Required": false
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "SetItem": {
+                "Name": "Global:RetrySeconds",
+                "Value": "%{RetryIntervalSeconds}%"
+              }
+            },
+            {
+              "SetItem": {
+                "Name": "Global:MaxRetryCount",
+                "Value": "%{MaxRetries}%"
+              }
+            },
+            {
+              "Function": {
+                "Name": "ApiAuth",
+                "Parameters": [
+                  "%Address%",
+                  "%FuncUsername%",
+                  "%FuncPassword%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "AccessTokenResult"
+              }
+            },
+            {
+              "Function": {
+                "Name": "AssignRoles",
+                "Parameters": [
+                  "%Address%",
+                  "%AccountUsername%",
+                  "%AccessToken%",
+                  "%{PrivilegeGroupMembership}%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "AssignRolesResult"
+              }
+            },
+            {
+              "Return": {
+                "Value": "%{AssignRolesResult}%"
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Throw": {
+                "Message": "%Exception%",
+                "Value": "[Error] Assigning roles to the user failed"
+              }
+            }
+          ],
+          "Finally": [
+            {
+              "Function": {
+                "Name": "Disconnect",
+                "Parameters": [
+                  "%Address%",
+                  "%FuncUsername%",
+                  "%FuncPassword%",
+                  "%{AccessToken}%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "Disconnected"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "DemoteAccount": {
+    "Parameters": [
+      {
+        "Address": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncUsername": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "FuncPassword": {
+          "Type": "Secret",
+          "Required": true
+        }
+      },
+      {
+        "AccountUsername": {
+          "Type": "String",
+          "Required": true
+        }
+      },
+      {
+        "PrivilegeGroupMembership": {
+          "Type": "Array",
+          "Required": true
+        }
+      },
+      {
+        "RetryIntervalSeconds": {
+          "Type": "Integer",
+          "Description": "Seconds to wait between role-membership verification polls. Default: 5.",
+          "Required": false,
+          "DefaultValue": 5
+        }
+      },
+      {
+        "MaxRetries": {
+          "Type": "Integer",
+          "Description": "Maximum number of verification poll attempts before timing out. Default: 12.",
+          "Required": false,
+          "DefaultValue": 12
+        }
+      },
+      {
+        "SkipServerCertValidation": {
+          "Type": "boolean",
+          "Required": false,
+          "DefaultValue": false
+        }
+      },
+      {
+        "HttpProxyUri": {
+          "Type": "String",
+          "Description": "HTTP Proxy Address",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyPort": {
+          "Type": "Integer",
+          "Description": "HTTP Proxy Port",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyUserName": {
+          "Type": "String",
+          "Description": "HTTP Proxy UserName",
+          "Required": false
+        }
+      },
+      {
+        "HttpProxyPassword": {
+          "Type": "Secret",
+          "Description": "HTTP Proxy Password",
+          "Required": false
+        }
+      }
+    ],
+    "Do": [
+      {
+        "Try": {
+          "Do": [
+            {
+              "SetItem": {
+                "Name": "Global:RetrySeconds",
+                "Value": "%{RetryIntervalSeconds}%"
+              }
+            },
+            {
+              "SetItem": {
+                "Name": "Global:MaxRetryCount",
+                "Value": "%{MaxRetries}%"
+              }
+            },
+            {
+              "Function": {
+                "Name": "ApiAuth",
+                "Parameters": [
+                  "%Address%",
+                  "%FuncUsername%",
+                  "%FuncPassword%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "AccessTokenResult"
+              }
+            },
+            {
+              "Function": {
+                "Name": "DeassignRoles",
+                "Parameters": [
+                  "%Address%",
+                  "%AccountUsername%",
+                  "%AccessToken%",
+                  "%{PrivilegeGroupMembership}%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "DeassignRolesResult"
+              }
+            },
+            {
+              "Return": {
+                "Value": "%{DeassignRolesResult}%"
+              }
+            }
+          ],
+          "Catch": [
+            {
+              "Throw": {
+                "Message": "%Exception%",
+                "Value": "[Error] Deassigning roles from the user failed"
+              }
+            }
+          ],
+          "Finally": [
+            {
+              "Function": {
+                "Name": "Disconnect",
+                "Parameters": [
+                  "%Address%",
+                  "%FuncUsername%",
+                  "%FuncPassword%",
+                  "%{AccessToken}%",
+                  "%{SkipServerCertValidation}%"
+                ],
+                "ResultVariable": "Disconnected"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Functions": [
+    {
+      "Name": "ApiAuth",
+      "Parameters": [
+        {
+          "Address": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "FuncUsername": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "FuncPassword": {
+            "Type": "Secret",
+            "Required": true
+          }
+        },
+        {
+          "SkipServerCertValidation": {
+            "Type": "boolean",
+            "Required": false,
+            "DefaultValue": false
+          }
+        }
+      ],
+      "Do": [
+        {
+          "SetItem": {
+            "Name": "Content",
+            "Value": "{\"grant_type\":\"client_credentials\"}"
+          }
+        },
+        {
+          "BaseAddress": {
+            "Address": "https://%Address%"
+          }
+        },
+        {
+          "NewHttpRequest": {
+            "ObjectName": "AuthRequest"
+          }
+        },
+        {
+          "HttpAuth": {
+            "RequestObjectName": "AuthRequest",
+            "Type": "Basic",
+            "Credentials": {
+              "Login": "%FuncUsername%",
+              "Password": "%FuncPassword%"
+            }
+          }
+        },
+        {
+          "Try": {
+            "Do": [
+              {
+                "Status": {
+                  "Type": "Connecting",
+                  "Percent": 10,
+                  "Message": {
+                    "Name": "AssetConnecting",
+                    "Parameters": [
+                      "%{Address}%"
+                    ]
+                  }
+                }
+              },
+              {
+                "Request": {
+                  "RequestObjectName": "AuthRequest",
+                  "ResponseObjectName": "AuthResponse",
+                  "Verb": "POST",
+                  "Url": "auth/oauth2/v2/token",
+                  "IgnoreServerCertAuthentication": "%SkipServerCertValidation%",
+                  "Content": {
+                    "ContentType": "application/json",
+                    "ContentObjectName": "Content"
+                  },
+                  "IsSecret": true,
+                  "ProxyIp": "%HttpProxyUri%",
+                  "ProxyPort": "%HttpProxyPort%",
+                  "ProxyUser": "%HttpProxyUserName%",
+                  "ProxyPassword": "%HttpProxyPassword%"
+                }
+              },
+              {
+                "ExtractJsonObject": {
+                  "JsonObjectName": "AuthResponse",
+                  "Name": "AuthResponseJson",
+                  "ContainsSecret": true
+                }
+              },
+              {
+                "Condition": {
+                  "If": "AuthResponse.StatusCode == 200",
+                  "Then": {
+                    "Do": [
+                      {
+                        "Status": {
+                          "Type": "Connecting",
+                          "Percent": 15,
+                          "Message": {
+                            "Name": "AssetConnected",
+                            "Parameters": [
+                              "%{Address}%"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "SetItem": {
+                          "Name": "Global:AccessToken",
+                          "Value": "%{AuthResponseJson.access_token}%",
+                          "IsSecret": true
+                        }
+                      },
+                      {
+                        "Return": {
+                          "Value": true
+                        }
+                      }
+                    ]
+                  },
+                  "Else": {
+                    "Do": [
+                      {
+                        "Status": {
+                          "Type": "Failure",
+                          "Percent": 90,
+                          "Message": {
+                            "Name": "AssetConnectFailedWithReason",
+                            "Parameters": [
+                              "%{Address}%",
+                              "[Error] HTTP %{AuthResponse.StatusCode}%"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "Throw": {
+                          "Message": "[Error] OAuth2 token request failed with HTTP %{AuthResponse.StatusCode}%",
+                          "Value": "[Error] OAuth2 token request failed with HTTP %{AuthResponse.StatusCode}%"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "Catch": [
+              {
+                "Throw": {
+                  "Message": "%Exception%",
+                  "Value": "%Exception%"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Disconnect",
+      "Parameters": [
+        {
+          "Address": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "FuncUsername": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "FuncPassword": {
+            "Type": "Secret",
+            "Required": true
+          }
+        },
+        {
+          "AccessToken": {
+            "Type": "Secret",
+            "Required": false
+          }
+        },
+        {
+          "SkipServerCertValidation": {
+            "Type": "boolean",
+            "Required": false,
+            "DefaultValue": false
+          }
+        }
+      ],
+      "Do": [
+        {
+          "Try": {
+            "Do": [
+              {
+                "Condition": {
+                  "If": "AccessToken == null || string.IsNullOrWhiteSpace(AccessToken.ToString())",
+                  "Then": {
+                    "Do": [
+                      {
+                        "Return": {
+                          "Value": true
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "SetItem": {
+                  "Name": "RevokeBody",
+                  "Value": {
+                    "access_token": "%AccessToken%"
+                  },
+                  "IsSecret": true
+                }
+              },
+              {
+                "BaseAddress": {
+                  "Address": "https://%Address%"
+                }
+              },
+              {
+                "NewHttpRequest": {
+                  "ObjectName": "RevokeRequest"
+                }
+              },
+              {
+                "HttpAuth": {
+                  "RequestObjectName": "RevokeRequest",
+                  "Type": "Basic",
+                  "Credentials": {
+                    "Login": "%FuncUsername%",
+                    "Password": "%FuncPassword%"
+                  }
+                }
+              },
+              {
+                "Request": {
+                  "RequestObjectName": "RevokeRequest",
+                  "ResponseObjectName": "RevokeResponse",
+                  "Verb": "POST",
+                  "Url": "auth/oauth2/revoke",
+                  "IgnoreServerCertAuthentication": "%SkipServerCertValidation%",
+                  "Content": {
+                    "ContentType": "application/json",
+                    "ContentObjectName": "RevokeBody"
+                  },
+                  "IsSecret": true,
+                  "ProxyIp": "%HttpProxyUri%",
+                  "ProxyPort": "%HttpProxyPort%",
+                  "ProxyUser": "%HttpProxyUserName%",
+                  "ProxyPassword": "%HttpProxyPassword%"
+                }
+              },
+              {
+                "Return": {
+                  "Value": true
+                }
+              }
+            ],
+            "Catch": [
+              {
+                "Log": {
+                  "Text": "Warning: OAuth2 token revoke failed: %Exception%"
+                }
+              },
+              {
+                "Return": {
+                  "Value": false
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "Name": "GetUser",
+      "Parameters": [
+        {
+          "Address": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "AccountUsername": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "AccessToken": {
+            "Type": "Secret",
+            "Required": true
+          }
+        },
+        {
+          "SkipServerCertValidation": {
+            "Type": "boolean",
+            "Required": false,
+            "DefaultValue": false
+          }
+        }
+      ],
+      "Do": [
+        {
+          "BaseAddress": {
+            "Address": "https://%Address%"
+          }
+        },
+        {
+          "UrlEncode": {
+            "Source": "%AccountUsername%",
+            "ResultVariable": "EncodedAccount"
+          }
+        },
+        {
+          "Try": {
+            "Do": [
+              {
+                "Status": {
+                  "Type": "Changing",
+                  "Percent": 30,
+                  "Message": {
+                    "Name": "LookingUpUser",
+                    "Parameters": [
+                      "%{AccountUsername}%"
+                    ]
+                  }
+                }
+              },
+              {
+                "NewHttpRequest": {
+                  "ObjectName": "GetUserRequest"
+                }
+              },
+              {
+                "Headers": {
+                  "RequestObjectName": "GetUserRequest",
+                  "AddHeaders": {
+                    "Authorization": "Bearer %AccessToken%",
+                    "Accept": "application/json"
+                  }
+                }
+              },
+              {
+                "Request": {
+                  "RequestObjectName": "GetUserRequest",
+                  "ResponseObjectName": "GetUserResponse",
+                  "Verb": "GET",
+                  "Url": "api/2/users?username=%{EncodedAccount}%",
+                  "SubstitutionInUrl": true,
+                  "IgnoreServerCertAuthentication": "%SkipServerCertValidation%",
+                  "ProxyIp": "%HttpProxyUri%",
+                  "ProxyPort": "%HttpProxyPort%",
+                  "ProxyUser": "%HttpProxyUserName%",
+                  "ProxyPassword": "%HttpProxyPassword%"
+                }
+              },
+              {
+                "ExtractJsonObject": {
+                  "JsonObjectName": "GetUserResponse",
+                  "Name": "GetUserResponseJson"
+                }
+              },
+              {
+                "Condition": {
+                  "If": "GetUserResponse.StatusCode == 200 && GetUserResponseJson.Count > 0",
+                  "Then": {
+                    "Do": [
+                      {
+                        "Return": {
+                          "Value": {
+                            "id": "%{GetUserResponseJson[0].id}%",
+                            "status": "%{GetUserResponseJson[0].status}%"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "Condition": {
+                  "If": "AccountUsername.Contains(\"@\")",
+                  "Then": {
+                    "Do": [
+                      {
+                        "NewHttpRequest": {
+                          "ObjectName": "GetUserByEmailRequest"
+                        }
+                      },
+                      {
+                        "Headers": {
+                          "RequestObjectName": "GetUserByEmailRequest",
+                          "AddHeaders": {
+                            "Authorization": "Bearer %AccessToken%",
+                            "Accept": "application/json"
+                          }
+                        }
+                      },
+                      {
+                        "Request": {
+                          "RequestObjectName": "GetUserByEmailRequest",
+                          "ResponseObjectName": "GetUserByEmailResponse",
+                          "Verb": "GET",
+                          "Url": "api/2/users?email=%{EncodedAccount}%",
+                          "SubstitutionInUrl": true,
+                          "IgnoreServerCertAuthentication": "%SkipServerCertValidation%",
+                          "ProxyIp": "%HttpProxyUri%",
+                          "ProxyPort": "%HttpProxyPort%",
+                          "ProxyUser": "%HttpProxyUserName%",
+                          "ProxyPassword": "%HttpProxyPassword%"
+                        }
+                      },
+                      {
+                        "ExtractJsonObject": {
+                          "JsonObjectName": "GetUserByEmailResponse",
+                          "Name": "GetUserByEmailJson"
+                        }
+                      },
+                      {
+                        "Condition": {
+                          "If": "GetUserByEmailResponse.StatusCode == 200 && GetUserByEmailJson.Count > 0",
+                          "Then": {
+                            "Do": [
+                              {
+                                "Return": {
+                                  "Value": {
+                                    "id": "%{GetUserByEmailJson[0].id}%",
+                                    "status": "%{GetUserByEmailJson[0].status}%"
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "Status": {
+                  "Type": "Changing",
+                  "Percent": 35,
+                  "Message": {
+                    "Name": "AccountNotFoundOnly",
+                    "Parameters": [
+                      "%{AccountUsername}%"
+                    ]
+                  }
+                }
+              },
+              {
+                "Throw": {
+                  "Message": "[Error] User not found: %AccountUsername%",
+                  "Value": "[Error] User not found: %AccountUsername%"
+                }
+              }
+            ],
+            "Catch": [
+              {
+                "Throw": {
+                  "Message": "%Exception%",
+                  "Value": "%Exception%"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "Name": "CheckUserPassword",
+      "Parameters": [
+        {
+          "Address": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "AccountUsername": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "AccountPassword": {
+            "Type": "Secret",
+            "Required": true
+          }
+        },
+        {
+          "Subdomain": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "AccessToken": {
+            "Type": "Secret",
+            "Required": true
+          }
+        },
+        {
+          "SkipServerCertValidation": {
+            "Type": "boolean",
+            "Required": false,
+            "DefaultValue": false
+          }
+        }
+      ],
+      "Do": [
+        {
+          "SetItem": {
+            "Name": "LoginBody",
+            "Value": {
+              "username_or_email": "%{AccountUsername}%",
+              "password": "%{AccountPassword}%",
+              "subdomain": "%{Subdomain}%"
+            },
+            "IsSecret": true
+          }
+        },
+        {
+          "BaseAddress": {
+            "Address": "https://%Address%"
+          }
+        },
+        {
+          "NewHttpRequest": {
+            "ObjectName": "LoginRequest"
+          }
+        },
+        {
+          "Headers": {
+            "RequestObjectName": "LoginRequest",
+            "AddHeaders": {
+              "Authorization": "Bearer %AccessToken%",
+              "Accept": "application/json"
+            }
+          }
+        },
+        {
+          "Request": {
+            "RequestObjectName": "LoginRequest",
+            "ResponseObjectName": "LoginResponse",
+            "Verb": "POST",
+            "Url": "api/1/login/auth",
+            "IgnoreServerCertAuthentication": "%SkipServerCertValidation%",
+            "Content": {
+              "ContentType": "application/json",
+              "ContentObjectName": "LoginBody"
+            },
+            "IsSecret": true,
+            "ProxyIp": "%HttpProxyUri%",
+            "ProxyPort": "%HttpProxyPort%",
+            "ProxyUser": "%HttpProxyUserName%",
+            "ProxyPassword": "%HttpProxyPassword%"
+          }
+        },
+        {
+          "Log": {
+            "Text": "OneLogin login/auth HTTP status: %{LoginResponse.StatusCode}%"
+          }
+        },
+        {
+          "Condition": {
+            "If": "LoginResponse.StatusCode == 200",
+            "Then": {
+              "Do": [
+                {
+                  "ExtractJsonObject": {
+                    "JsonObjectName": "LoginResponse",
+                    "Name": "LoginResponseJson",
+                    "ContainsSecret": true
+                  }
+                },
+                {
+                  "Condition": {
+                    "If": "LoginResponseJson.status != null && LoginResponseJson.status.error == false",
+                    "Then": {
+                      "Do": [
+                        {
+                          "Return": {
+                            "Value": true
+                          }
+                        }
+                      ]
+                    },
+                    "Else": {
+                      "Do": [
+                        {
+                          "Return": {
+                            "Value": false
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "Else": {
+              "Do": [
+                {
+                  "Condition": {
+                    "If": "LoginResponse.StatusCode == 401 || LoginResponse.StatusCode == 400",
+                    "Then": {
+                      "Do": [
+                        {
+                          "Return": {
+                            "Value": false
+                          }
+                        }
+                      ]
+                    },
+                    "Else": {
+                      "Do": [
+                        {
+                          "Throw": {
+                            "Message": "[Error] CheckPassword failed with HTTP %{LoginResponse.StatusCode}%",
+                            "Value": "[Error] CheckPassword failed with HTTP %{LoginResponse.StatusCode}%"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "UpdateUserPassword",
+      "Parameters": [
+        {
+          "Address": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "UserId": {
+            "Type": "Integer",
+            "Required": true
+          }
+        },
+        {
+          "NewPassword": {
+            "Type": "Secret",
+            "Required": true
+          }
+        },
+        {
+          "ValidatePolicy": {
+            "Type": "boolean",
+            "Required": false,
+            "DefaultValue": true
+          }
+        },
+        {
+          "AccessToken": {
+            "Type": "Secret",
+            "Required": true
+          }
+        },
+        {
+          "SkipServerCertValidation": {
+            "Type": "boolean",
+            "Required": false,
+            "DefaultValue": false
+          }
+        }
+      ],
+      "Do": [
+        {
+          "SetItem": {
+            "Name": "PasswordBody",
+            "Value": {
+              "password": "%{NewPassword}%",
+              "password_confirmation": "%{NewPassword}%"
+            },
+            "IsSecret": true
+          }
+        },
+        {
+          "SetItem": {
+            "Name": "UpdateUrl",
+            "Value": "%{ValidatePolicy ? \"api/2/users/\" + UserId.ToString() : \"api/2/users/\" + UserId.ToString() + \"?validate_policy=false\"}%"
+          }
+        },
+        {
+          "BaseAddress": {
+            "Address": "https://%Address%"
+          }
+        },
+        {
+          "NewHttpRequest": {
+            "ObjectName": "PasswordRequest"
+          }
+        },
+        {
+          "Headers": {
+            "RequestObjectName": "PasswordRequest",
+            "AddHeaders": {
+              "Authorization": "Bearer %AccessToken%",
+              "Accept": "application/json"
+            }
+          }
+        },
+        {
+          "Request": {
+            "RequestObjectName": "PasswordRequest",
+            "ResponseObjectName": "PasswordResponse",
+            "Verb": "PUT",
+            "Url": "%{UpdateUrl}%",
+            "SubstitutionInUrl": true,
+            "IgnoreServerCertAuthentication": "%SkipServerCertValidation%",
+            "Content": {
+              "ContentType": "application/json",
+              "ContentObjectName": "PasswordBody"
+            },
+            "IsSecret": true,
+            "ProxyIp": "%HttpProxyUri%",
+            "ProxyPort": "%HttpProxyPort%",
+            "ProxyUser": "%HttpProxyUserName%",
+            "ProxyPassword": "%HttpProxyPassword%"
+          }
+        },
+        {
+          "Log": {
+            "Text": "OneLogin password update HTTP status: %{PasswordResponse.StatusCode}%"
+          }
+        },
+        {
+          "Condition": {
+            "If": "PasswordResponse.StatusCode == 200",
+            "Then": {
+              "Do": [
+                {
+                  "Return": {
+                    "Value": true
+                  }
+                }
+              ]
+            },
+            "Else": {
+              "Do": [
+                {
+                  "Log": {
+                    "Text": "OneLogin password update error body: %{PasswordResponse.Content}%"
+                  }
+                },
+                {
+                  "Throw": {
+                    "Message": "[Error] Password update failed with HTTP %{PasswordResponse.StatusCode}%: %{PasswordResponse.Content}%",
+                    "Value": "[Error] Password update failed with HTTP %{PasswordResponse.StatusCode}%: %{PasswordResponse.Content}%"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "SetUserStatus",
+      "Parameters": [
+        {
+          "Address": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "UserId": {
+            "Type": "Integer",
+            "Required": true
+          }
+        },
+        {
+          "TargetStatus": {
+            "Type": "Integer",
+            "Required": true
+          }
+        },
+        {
+          "AccessToken": {
+            "Type": "Secret",
+            "Required": true
+          }
+        },
+        {
+          "SkipServerCertValidation": {
+            "Type": "boolean",
+            "Required": false,
+            "DefaultValue": false
+          }
+        }
+      ],
+      "Do": [
+        {
+          "SetItem": {
+            "Name": "StatusBody",
+            "Value": {
+              "status": "%{TargetStatus}%"
+            }
+          }
+        },
+        {
+          "BaseAddress": {
+            "Address": "https://%Address%"
+          }
+        },
+        {
+          "NewHttpRequest": {
+            "ObjectName": "StatusRequest"
+          }
+        },
+        {
+          "Headers": {
+            "RequestObjectName": "StatusRequest",
+            "AddHeaders": {
+              "Authorization": "Bearer %AccessToken%",
+              "Accept": "application/json"
+            }
+          }
+        },
+        {
+          "Request": {
+            "RequestObjectName": "StatusRequest",
+            "ResponseObjectName": "StatusResponse",
+            "Verb": "PUT",
+            "Url": "api/2/users/%{UserId}%",
+            "SubstitutionInUrl": true,
+            "IgnoreServerCertAuthentication": "%SkipServerCertValidation%",
+            "Content": {
+              "ContentType": "application/json",
+              "ContentObjectName": "StatusBody"
+            },
+            "ProxyIp": "%HttpProxyUri%",
+            "ProxyPort": "%HttpProxyPort%",
+            "ProxyUser": "%HttpProxyUserName%",
+            "ProxyPassword": "%HttpProxyPassword%"
+          }
+        },
+        {
+          "ExtractJsonObject": {
+            "JsonObjectName": "StatusResponse",
+            "Name": "StatusResponseJson"
+          }
+        },
+        {
+          "Log": {
+            "Text": "OneLogin SetUserStatus HTTP %{StatusResponse.StatusCode}%, returned status: %{StatusResponseJson.status}%"
+          }
+        },
+        {
+          "Condition": {
+            "If": "StatusResponse.StatusCode == 200 && StatusResponseJson.status == TargetStatus",
+            "Then": {
+              "Do": [
+                {
+                  "Return": {
+                    "Value": true
+                  }
+                }
+              ]
+            },
+            "Else": {
+              "Do": [
+                {
+                  "Throw": {
+                    "Message": "[Error] Updating user status to %{TargetStatus}% failed with HTTP %{StatusResponse.StatusCode}%",
+                    "Value": "[Error] Updating user status to %{TargetStatus}% failed with HTTP %{StatusResponse.StatusCode}%"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "AssignRoles",
+      "Parameters": [
+        {
+          "Address": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "AccountUsername": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "AccessToken": {
+            "Type": "Secret",
+            "Required": true
+          }
+        },
+        {
+          "PrivilegeGroupMembership": {
+            "Type": "Array",
+            "Required": true
+          }
+        },
+        {
+          "SkipServerCertValidation": {
+            "Type": "boolean",
+            "Required": false,
+            "DefaultValue": false
+          }
+        }
+      ],
+      "Do": [
+        {
+          "Try": {
+            "Do": [
+              {
+                "Function": {
+                  "Name": "GetUser",
+                  "Parameters": [
+                    "%Address%",
+                    "%AccountUsername%",
+                    "%AccessToken%",
+                    "%{SkipServerCertValidation}%"
+                  ],
+                  "ResultVariable": "User"
+                }
+              },
+              {
+                "Log": {
+                  "Text": "User Id found for user '%{AccountUsername}%': %{User.id}%"
+                }
+              },
+              {
+                "Condition": {
+                  "If": "User.status == null || User.status != 1",
+                  "Then": {
+                    "Do": [
+                      {
+                        "Throw": {
+                          "Value": "[Error] User '%{AccountUsername}%' is not active (status=%{User.status}%), cannot assign roles",
+                          "Message": "[Error] User '%{AccountUsername}%' is not active (status=%{User.status}%), cannot assign roles"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "SetItem": {
+                  "Name": "RoleAssignmentFailure",
+                  "Value": false
+                }
+              },
+              {
+                "ForEach": {
+                  "CollectionName": "PrivilegeGroupMembership",
+                  "ElementName": "role",
+                  "Body": {
+                    "Do": [
+                      {
+                        "Function": {
+                          "Name": "GetRoleId",
+                          "Parameters": [
+                            "%Address%",
+                            "%role%",
+                            "%AccessToken%",
+                            "%{SkipServerCertValidation}%"
+                          ],
+                          "ResultVariable": "RoleId"
+                        }
+                      },
+                      {
+                        "Condition": {
+                          "If": "RoleId != null",
+                          "Then": {
+                            "Do": [
+                              {
+                                "Log": {
+                                  "Text": "Role Id found for role '%role%': %{RoleId}%"
+                                }
+                              },
+                              {
+                                "Status": {
+                                  "Type": "Changing",
+                                  "Percent": 70,
+                                  "Message": {
+                                    "Name": "ElevatingAccount",
+                                    "Parameters": [
+                                      "%{AccountUsername}%",
+                                      "%{role}%"
+                                    ]
+                                  }
+                                }
+                              },
+                              {
+                                "Function": {
+                                  "Name": "AddUserToRole",
+                                  "Parameters": [
+                                    "%Address%",
+                                    "%{RoleId}%",
+                                    "%{User.id}%",
+                                    "%AccessToken%",
+                                    "%{SkipServerCertValidation}%",
+                                    "%{AccountUsername}%"
+                                  ],
+                                  "ResultVariable": "AddUserToRoleResult"
+                                }
+                              },
+                              {
+                                "Condition": {
+                                  "If": "AddUserToRoleResult != true",
+                                  "Then": {
+                                    "Do": [
+                                      {
+                                        "Log": {
+                                          "Text": "User '%{AccountUsername}%' could not be added to role '%{role}%'."
+                                        }
+                                      },
+                                      {
+                                        "Status": {
+                                          "Type": "Changing",
+                                          "Percent": 80,
+                                          "Message": {
+                                            "Name": "AccountMembershipElevateFailed",
+                                            "Parameters": [
+                                              "%{AccountUsername}%",
+                                              "%{role}%"
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "SetItem": {
+                                          "Name": "RoleAssignmentFailure",
+                                          "Value": true
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "Else": {
+                                    "Do": [
+                                      {
+                                        "Status": {
+                                          "Type": "Changing",
+                                          "Percent": 80,
+                                          "Message": {
+                                            "Name": "AccountMembershipElevated",
+                                            "Parameters": [
+                                              "%{AccountUsername}%",
+                                              "%{role}%"
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          "Else": {
+                            "Do": [
+                              {
+                                "Log": {
+                                  "Text": "Role '%role%' not found."
+                                }
+                              },
+                              {
+                                "SetItem": {
+                                  "Name": "RoleAssignmentFailure",
+                                  "Value": true
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "Condition": {
+                  "If": "RoleAssignmentFailure == true",
+                  "Then": {
+                    "Do": [
+                      {
+                        "Throw": {
+                          "Message": "[Error] One or more roles could not be assigned to '%{AccountUsername}%'",
+                          "Value": "[Error] One or more roles could not be assigned to '%{AccountUsername}%'"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "Return": {
+                  "Value": true
+                }
+              }
+            ],
+            "Catch": [
+              {
+                "Throw": {
+                  "Message": "%Exception%",
+                  "Value": "%Exception%"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "Name": "DeassignRoles",
+      "Parameters": [
+        {
+          "Address": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "AccountUsername": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "AccessToken": {
+            "Type": "Secret",
+            "Required": true
+          }
+        },
+        {
+          "PrivilegeGroupMembership": {
+            "Type": "Array",
+            "Required": true
+          }
+        },
+        {
+          "SkipServerCertValidation": {
+            "Type": "boolean",
+            "Required": false,
+            "DefaultValue": false
+          }
+        }
+      ],
+      "Do": [
+        {
+          "Try": {
+            "Do": [
+              {
+                "Function": {
+                  "Name": "GetUser",
+                  "Parameters": [
+                    "%Address%",
+                    "%AccountUsername%",
+                    "%AccessToken%",
+                    "%{SkipServerCertValidation}%"
+                  ],
+                  "ResultVariable": "User"
+                }
+              },
+              {
+                "Log": {
+                  "Text": "User Id found for user '%{AccountUsername}%': %{User.id}%"
+                }
+              },
+              {
+                "SetItem": {
+                  "Name": "RoleDeassignmentFailure",
+                  "Value": false
+                }
+              },
+              {
+                "ForEach": {
+                  "CollectionName": "PrivilegeGroupMembership",
+                  "ElementName": "role",
+                  "Body": {
+                    "Do": [
+                      {
+                        "Function": {
+                          "Name": "GetRoleId",
+                          "Parameters": [
+                            "%Address%",
+                            "%role%",
+                            "%AccessToken%",
+                            "%{SkipServerCertValidation}%"
+                          ],
+                          "ResultVariable": "RoleId"
+                        }
+                      },
+                      {
+                        "Condition": {
+                          "If": "RoleId != null",
+                          "Then": {
+                            "Do": [
+                              {
+                                "Log": {
+                                  "Text": "Role Id found for role '%role%': %{RoleId}%"
+                                }
+                              },
+                              {
+                                "Status": {
+                                  "Type": "Changing",
+                                  "Percent": 70,
+                                  "Message": {
+                                    "Name": "DemotingAccount",
+                                    "Parameters": [
+                                      "%{AccountUsername}%",
+                                      "%{role}%"
+                                    ]
+                                  }
+                                }
+                              },
+                              {
+                                "Function": {
+                                  "Name": "DeleteUserFromRole",
+                                  "Parameters": [
+                                    "%Address%",
+                                    "%{RoleId}%",
+                                    "%{User.id}%",
+                                    "%AccessToken%",
+                                    "%{SkipServerCertValidation}%",
+                                    "%{AccountUsername}%"
+                                  ],
+                                  "ResultVariable": "DeleteUserFromRoleResult"
+                                }
+                              },
+                              {
+                                "Condition": {
+                                  "If": "DeleteUserFromRoleResult != true",
+                                  "Then": {
+                                    "Do": [
+                                      {
+                                        "Log": {
+                                          "Text": "User '%{AccountUsername}%' could not be removed from role '%{role}%'."
+                                        }
+                                      },
+                                      {
+                                        "Status": {
+                                          "Type": "Changing",
+                                          "Percent": 80,
+                                          "Message": {
+                                            "Name": "AccountMembershipDemoteFailed",
+                                            "Parameters": [
+                                              "%{AccountUsername}%",
+                                              "%{role}%"
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "SetItem": {
+                                          "Name": "RoleDeassignmentFailure",
+                                          "Value": true
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "Else": {
+                                    "Do": [
+                                      {
+                                        "Status": {
+                                          "Type": "Changing",
+                                          "Percent": 80,
+                                          "Message": {
+                                            "Name": "AccountMembershipDemoted",
+                                            "Parameters": [
+                                              "%{AccountUsername}%",
+                                              "%{role}%"
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          "Else": {
+                            "Do": [
+                              {
+                                "Log": {
+                                  "Text": "Role '%role%' not found."
+                                }
+                              },
+                              {
+                                "SetItem": {
+                                  "Name": "RoleDeassignmentFailure",
+                                  "Value": true
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "Condition": {
+                  "If": "RoleDeassignmentFailure == true",
+                  "Then": {
+                    "Do": [
+                      {
+                        "Throw": {
+                          "Message": "[Error] One or more roles could not be removed from '%{AccountUsername}%'",
+                          "Value": "[Error] One or more roles could not be removed from '%{AccountUsername}%'"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "Return": {
+                  "Value": true
+                }
+              }
+            ],
+            "Catch": [
+              {
+                "Throw": {
+                  "Message": "%Exception%",
+                  "Value": "%Exception%"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "Name": "GetRoleId",
+      "Parameters": [
+        {
+          "Address": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "Role": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "AccessToken": {
+            "Type": "Secret",
+            "Required": true
+          }
+        },
+        {
+          "SkipServerCertValidation": {
+            "Type": "boolean",
+            "Required": false,
+            "DefaultValue": false
+          }
+        }
+      ],
+      "Do": [
+        {
+          "BaseAddress": {
+            "Address": "https://%Address%"
+          }
+        },
+        {
+          "UrlEncode": {
+            "Source": "%Role%",
+            "ResultVariable": "EncodedRole"
+          }
+        },
+        {
+          "NewHttpRequest": {
+            "ObjectName": "RoleRequest"
+          }
+        },
+        {
+          "Headers": {
+            "RequestObjectName": "RoleRequest",
+            "AddHeaders": {
+              "Authorization": "Bearer %AccessToken%",
+              "Accept": "application/json"
+            }
+          }
+        },
+        {
+          "Try": {
+            "Do": [
+              {
+                "Status": {
+                  "Type": "Changing",
+                  "Percent": 50,
+                  "Message": {
+                    "Name": "LookingUpGroup",
+                    "Parameters": [
+                      "%{Role}%"
+                    ]
+                  }
+                }
+              },
+              {
+                "Request": {
+                  "RequestObjectName": "RoleRequest",
+                  "ResponseObjectName": "RoleResponse",
+                  "Verb": "GET",
+                  "Url": "api/2/roles?name=%{EncodedRole}%",
+                  "SubstitutionInUrl": true,
+                  "IgnoreServerCertAuthentication": "%SkipServerCertValidation%",
+                  "ProxyIp": "%HttpProxyUri%",
+                  "ProxyPort": "%HttpProxyPort%",
+                  "ProxyUser": "%HttpProxyUserName%",
+                  "ProxyPassword": "%HttpProxyPassword%"
+                }
+              },
+              {
+                "ExtractJsonObject": {
+                  "JsonObjectName": "RoleResponse",
+                  "Name": "RoleResponseJson"
+                }
+              },
+              {
+                "Condition": {
+                  "If": "RoleResponse.StatusCode == 200 && RoleResponseJson.Count > 0",
+                  "Then": {
+                    "Do": [
+                      {
+                        "Return": {
+                          "Value": "%{RoleResponseJson[0].id}%"
+                        }
+                      }
+                    ]
+                  },
+                  "Else": {
+                    "Do": [
+                      {
+                        "Status": {
+                          "Type": "Changing",
+                          "Percent": 55,
+                          "Message": {
+                            "Name": "GroupNotFound",
+                            "Parameters": [
+                              "%{Role}%"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "Return": {
+                          "Value": null
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "Catch": [
+              {
+                "Return": {
+                  "Value": null
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "Name": "AddUserToRole",
+      "Parameters": [
+        {
+          "Address": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "RoleId": {
+            "Type": "Integer",
+            "Required": true
+          }
+        },
+        {
+          "UserId": {
+            "Type": "Integer",
+            "Required": true
+          }
+        },
+        {
+          "AccessToken": {
+            "Type": "Secret",
+            "Required": true
+          }
+        },
+        {
+          "SkipServerCertValidation": {
+            "Type": "boolean",
+            "Required": false,
+            "DefaultValue": false
+          }
+        },
+        {
+          "Username": {
+            "Type": "String",
+            "Required": true
+          }
+        }
+      ],
+      "Do": [
+        {
+          "SetItem": {
+            "Name": "Content",
+            "Value": "[%UserId%]"
+          }
+        },
+        {
+          "BaseAddress": {
+            "Address": "https://%Address%"
+          }
+        },
+        {
+          "NewHttpRequest": {
+            "ObjectName": "AddRoleRequest"
+          }
+        },
+        {
+          "Headers": {
+            "RequestObjectName": "AddRoleRequest",
+            "AddHeaders": {
+              "Authorization": "Bearer %AccessToken%",
+              "Accept": "application/json"
+            }
+          }
+        },
+        {
+          "Try": {
+            "Do": [
+              {
+                "Request": {
+                  "RequestObjectName": "AddRoleRequest",
+                  "ResponseObjectName": "AddRoleResponse",
+                  "Verb": "POST",
+                  "Url": "api/2/roles/%{RoleId}%/users",
+                  "SubstitutionInUrl": true,
+                  "IgnoreServerCertAuthentication": "%SkipServerCertValidation%",
+                  "Content": {
+                    "ContentType": "application/json",
+                    "ContentObjectName": "Content"
+                  },
+                  "ProxyIp": "%HttpProxyUri%",
+                  "ProxyPort": "%HttpProxyPort%",
+                  "ProxyUser": "%HttpProxyUserName%",
+                  "ProxyPassword": "%HttpProxyPassword%"
+                }
+              },
+              {
+                "Log": {
+                  "Text": "AddUserToRole HTTP status: %{AddRoleResponse.StatusCode}%"
+                }
+              },
+              {
+                "Condition": {
+                  "If": "AddRoleResponse.StatusCode == 200",
+                  "Then": {
+                    "Do": [
+                      {
+                        "Function": {
+                          "Name": "IsUserInRole",
+                          "Parameters": [
+                            "%Address%",
+                            "%{RoleId}%",
+                            "%Username%",
+                            "%AccessToken%",
+                            "%{SkipServerCertValidation}%",
+                            "Assign"
+                          ],
+                          "ResultVariable": "IsUserInRoleResult"
+                        }
+                      },
+                      {
+                        "Return": {
+                          "Value": "%{IsUserInRoleResult}%"
+                        }
+                      }
+                    ]
+                  },
+                  "Else": {
+                    "Do": [
+                      {
+                        "Return": {
+                          "Value": false
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "Catch": [
+              {
+                "Return": {
+                  "Value": false
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "Name": "DeleteUserFromRole",
+      "Parameters": [
+        {
+          "Address": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "RoleId": {
+            "Type": "Integer",
+            "Required": true
+          }
+        },
+        {
+          "UserId": {
+            "Type": "Integer",
+            "Required": true
+          }
+        },
+        {
+          "AccessToken": {
+            "Type": "Secret",
+            "Required": true
+          }
+        },
+        {
+          "SkipServerCertValidation": {
+            "Type": "boolean",
+            "Required": false,
+            "DefaultValue": false
+          }
+        },
+        {
+          "Username": {
+            "Type": "String",
+            "Required": true
+          }
+        }
+      ],
+      "Do": [
+        {
+          "SetItem": {
+            "Name": "Content",
+            "Value": "[%UserId%]"
+          }
+        },
+        {
+          "BaseAddress": {
+            "Address": "https://%Address%"
+          }
+        },
+        {
+          "NewHttpRequest": {
+            "ObjectName": "DeleteRoleRequest"
+          }
+        },
+        {
+          "Headers": {
+            "RequestObjectName": "DeleteRoleRequest",
+            "AddHeaders": {
+              "Authorization": "Bearer %AccessToken%",
+              "Accept": "application/json"
+            }
+          }
+        },
+        {
+          "Try": {
+            "Do": [
+              {
+                "Request": {
+                  "RequestObjectName": "DeleteRoleRequest",
+                  "ResponseObjectName": "DeleteRoleResponse",
+                  "Verb": "DELETE",
+                  "Url": "api/2/roles/%{RoleId}%/users",
+                  "SubstitutionInUrl": true,
+                  "IgnoreServerCertAuthentication": "%SkipServerCertValidation%",
+                  "Content": {
+                    "ContentType": "application/json",
+                    "ContentObjectName": "Content"
+                  },
+                  "ProxyIp": "%HttpProxyUri%",
+                  "ProxyPort": "%HttpProxyPort%",
+                  "ProxyUser": "%HttpProxyUserName%",
+                  "ProxyPassword": "%HttpProxyPassword%"
+                }
+              },
+              {
+                "Log": {
+                  "Text": "DeleteUserFromRole HTTP status: %{DeleteRoleResponse.StatusCode}%"
+                }
+              },
+              {
+                "Condition": {
+                  "If": "DeleteRoleResponse.StatusCode == 204 || DeleteRoleResponse.StatusCode == 200",
+                  "Then": {
+                    "Do": [
+                      {
+                        "Function": {
+                          "Name": "IsUserInRole",
+                          "Parameters": [
+                            "%Address%",
+                            "%{RoleId}%",
+                            "%Username%",
+                            "%AccessToken%",
+                            "%{SkipServerCertValidation}%",
+                            "Deassign"
+                          ],
+                          "ResultVariable": "IsUserInRoleResult"
+                        }
+                      },
+                      {
+                        "Return": {
+                          "Value": "%{IsUserInRoleResult == false}%"
+                        }
+                      }
+                    ]
+                  },
+                  "Else": {
+                    "Do": [
+                      {
+                        "Return": {
+                          "Value": false
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "Catch": [
+              {
+                "Return": {
+                  "Value": false
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "Name": "IsUserInRole",
+      "Parameters": [
+        {
+          "Address": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "RoleId": {
+            "Type": "Integer",
+            "Required": true
+          }
+        },
+        {
+          "Username": {
+            "Type": "String",
+            "Required": true
+          }
+        },
+        {
+          "AccessToken": {
+            "Type": "Secret",
+            "Required": true
+          }
+        },
+        {
+          "SkipServerCertValidation": {
+            "Type": "boolean",
+            "Required": false,
+            "DefaultValue": false
+          }
+        },
+        {
+          "Task": {
+            "Type": "String",
+            "Required": true
+          }
+        }
+      ],
+      "Do": [
+        {
+          "Log": {
+            "Text": "Checking if role id %{RoleId}% is assigned to user %{Username}%"
+          }
+        },
+        {
+          "UrlEncode": {
+            "Source": "%Username%",
+            "ResultVariable": "EncodedUsername"
+          }
+        },
+        {
+          "BaseAddress": {
+            "Address": "https://%Address%"
+          }
+        },
+        {
+          "SetItem": {
+            "Name": "Attempt",
+            "Value": 0
+          }
+        },
+        {
+          "Try": {
+            "Do": [
+              {
+                "For": {
+                  "Condition": "Attempt < MaxRetryCount",
+                  "Body": {
+                    "Do": [
+                      {
+                        "SetItem": {
+                          "Name": "Attempt",
+                          "Value": "%{Attempt + 1}%"
+                        }
+                      },
+                      {
+                        "NewHttpRequest": {
+                          "ObjectName": "CheckRoleRequest"
+                        }
+                      },
+                      {
+                        "Headers": {
+                          "RequestObjectName": "CheckRoleRequest",
+                          "AddHeaders": {
+                            "Authorization": "Bearer %AccessToken%",
+                            "Accept": "application/json"
+                          }
+                        }
+                      },
+                      {
+                        "Request": {
+                          "RequestObjectName": "CheckRoleRequest",
+                          "ResponseObjectName": "CheckRoleResponse",
+                          "Verb": "GET",
+                          "Url": "api/2/roles/%{RoleId}%/users?name=%{EncodedUsername}%",
+                          "SubstitutionInUrl": true,
+                          "IgnoreServerCertAuthentication": "%SkipServerCertValidation%",
+                          "ProxyIp": "%HttpProxyUri%",
+                          "ProxyPort": "%HttpProxyPort%",
+                          "ProxyUser": "%HttpProxyUserName%",
+                          "ProxyPassword": "%HttpProxyPassword%"
+                        }
+                      },
+                      {
+                        "ExtractJsonObject": {
+                          "JsonObjectName": "CheckRoleResponse",
+                          "Name": "ListRoleUsersJson"
+                        }
+                      },
+                      {
+                        "Condition": {
+                          "If": "CheckRoleResponse.StatusCode == 200",
+                          "Then": {
+                            "Do": [
+                              {
+                                "Condition": {
+                                  "If": "Task == \"Assign\" && ListRoleUsersJson.Count >= 1",
+                                  "Then": {
+                                    "Do": [
+                                      {
+                                        "Return": {
+                                          "Value": true
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              {
+                                "Condition": {
+                                  "If": "Task == \"Deassign\" && ListRoleUsersJson.Count == 0",
+                                  "Then": {
+                                    "Do": [
+                                      {
+                                        "Return": {
+                                          "Value": false
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "Wait": {
+                          "Seconds": "%{RetrySeconds}%"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "Condition": {
+                  "If": "Task == \"Assign\"",
+                  "Then": {
+                    "Do": [
+                      {
+                        "Return": {
+                          "Value": false
+                        }
+                      }
+                    ]
+                  },
+                  "Else": {
+                    "Do": [
+                      {
+                        "Return": {
+                          "Value": true
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "Catch": [
+              {
+                "Condition": {
+                  "If": "Task == \"Assign\"",
+                  "Then": {
+                    "Do": [
+                      {
+                        "Return": {
+                          "Value": false
+                        }
+                      }
+                    ]
+                  },
+                  "Else": {
+                    "Do": [
+                      {
+                        "Return": {
+                          "Value": true
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
