@@ -10,6 +10,7 @@ Tested custom platform scripts for managing systems over HTTP/REST APIs. These s
 | [twitter](twitter/) | ⭐⭐⭐ | Browser-form login with challenge handling (Twitter-style) |
 | [forgerock-openam](forgerock-openam/) | ⭐⭐ | ForgeRock AM 7.5 REST API |
 | [okta-discovery](okta-discovery/) | ⭐⭐⭐ | Okta with account discovery and group membership |
+| [onelogin](onelogin/) | ⭐⭐⭐ | OneLogin REST API (passwords, discovery, enable/disable, JIT roles) |
 | [onelogin-jit](onelogin-jit/) | ⭐⭐⭐ | OneLogin JIT elevation and account activation |
 | [proxmox-ve-http](proxmox-ve-http/) | ⭐⭐⭐ | Proxmox VE 7.x/8.x REST API (ticket-cookie + CSRF) |
 | [wordpress](wordpress/) | ⭐⭐ | WordPress REST API with Basic Auth |
